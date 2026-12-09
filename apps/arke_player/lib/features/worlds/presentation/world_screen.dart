@@ -84,7 +84,8 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final name = installed?.name ?? listed!.name;
     // What the world holds, with what is still on its way (R-72), or what is here that the list no longer names.
     final titles = titlesOf(listed, installed);
-    final picture = installed != null ? libraryPicture(store, installed.keyArt) : ref.keyArtOf(listed!);
+    // What came alone before its world brought no key art of the world's (R-107): the list has it.
+    final picture = installed != null && !(installed.withoutEdition && listed != null) ? libraryPicture(store, installed.keyArt) : ref.keyArtOf(listed!);
     final guide = ref.watch(worldGuideProvider(id)).value?.guide;
     // What the reader has found, once the world is here and something in it waits (P23 rule 6).
     final reach = installed != null && guide != null && hasWaiting(guide) ? ref.watch(guideReachProvider(id)).value ?? GuideReach.none : null;
