@@ -6,6 +6,7 @@ import 'package:arke_library/arke_library.dart';
 import 'package:arke_player/app/router/routes.dart';
 import 'package:arke_player/features/films/application/films.dart';
 import 'package:arke_player/features/films/presentation/film_widgets.dart';
+import 'package:arke_player/features/parts/application/notices.dart';
 import 'package:arke_player/features/worlds/application/worlds.dart';
 import 'package:arke_player/features/worlds/presentation/row_widgets.dart';
 import 'package:arke_player/features/worlds/presentation/world_shelf.dart';
@@ -140,6 +141,41 @@ void main() {
     expect(store.stories['$jujuId/$episode1'], {'route': <String>[], 'watched': true});
     await store.close();
     await dir.delete(recursive: true);
+  });
+
+  group('Notify (P30j)', () {
+    final one = jujuListed(const [TestEpisode(1)]);
+    final two = jujuListed(const [TestEpisode(1), TestEpisode(2)]);
+
+    test('what was out when a phone began is not news; the next episode is, once', () {
+      final began = filmNews([one], null);
+      expect(began.news, isEmpty);
+      final later = filmNews([two], began.told);
+      expect(later.news.map((news) => (news.title.id, news.film.id)), [(seriesId, 'na-love-or-juju-episode-2')]);
+      expect(filmNews([two], later.told).news, isEmpty);
+      // A list that loses one and has it back does not tell of it twice.
+      expect(filmNews([two], filmNews([one], later.told).told).news, isEmpty);
+    });
+
+    test('one already here, or one this Player cannot play, is not news', () {
+      final told = filmNews([one], null).told;
+      expect(
+        filmNews(
+          [two],
+          told,
+          installed: [
+            jujuWorld(const [TestEpisode(2, here: true)]),
+          ],
+        ).news,
+        isEmpty,
+      );
+      expect(
+        filmNews([
+          jujuListed(const [TestEpisode(1), TestEpisode(2, version: 9)]),
+        ], told).news,
+        isEmpty,
+      );
+    });
   });
 
   group('on its world’s page (P30a)', () {

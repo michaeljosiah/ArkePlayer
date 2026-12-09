@@ -141,6 +141,7 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
         // What came alone before its world (R-107) is not the world: its titles are still the list's.
         WorldTab.story when listed != null && (installed == null || (installed.withoutEdition && listed.package != null)) => _StoryListed(
           world: listed,
+          held: installed,
           location: location,
         ),
         WorldTab.story => _StoryHere(world: installed!, location: location),
@@ -475,15 +476,24 @@ const _ungrouped = 6;
 /// A world's titles under Story, before it is here: posters, each with its kind. Nothing opens before it
 /// is here (P9 rule 3), but a graphic novel opens its own page, with Get (P21 call 35).
 class _StoryListed extends ConsumerWidget {
-  const _StoryListed({required this.world, required this.location});
+  const _StoryListed({required this.world, required this.location, this.held});
 
   final CatalogueWorld world;
+
+  /// What of it came alone, before the world (R-107): a title already here opens.
+  final LibraryWorld? held;
   final String location;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    VoidCallback? filmOpen(CatalogueProduction production, String? tag) =>
-        tag == null && production.isFilm && production.id != null ? () => context.push(Routes.production(location, production.id!)) : null;
+    // A graphic novel opens its own page, with Get (P21 call 35), and so does a film or a series (P30
+    // rule 2).
+    VoidCallback? opened(CatalogueProduction production, String? tag) {
+      final here = held != null && installedProduction(production, held!) != null;
+      final page = here || (production.comic != null && production.alone != null) || production.isFilm;
+      return tag == null && production.id != null && page ? () => context.push(Routes.production(location, production.id!)) : null;
+    }
+
     Widget tile(CatalogueProduction production, double width, _Shape shape, ProductionKind mark) {
       // A story this Player cannot play is shown, and never fetched (R-82), whichever row it is in.
       final tag = production.needsNewerApp ? 'Update app' : null;
@@ -497,10 +507,7 @@ class _StoryListed extends ConsumerWidget {
           width: width,
           tag: tag,
           mark: mark,
-          // A film or a series opens its own page too, with Get (P30 rule 2).
-          onOpen: tag == null && production.id != null && ((production.comic != null && production.alone != null) || production.isFilm)
-              ? () => context.push(Routes.production(location, production.id!))
-              : null,
+          onOpen: opened(production, tag),
         ),
         _Shape.square => SquareTile(title: production.title, kind: production.kind, picture: picture, width: width, tag: tag, onOpen: null),
         _Shape.wide => ProductionTile(
@@ -510,7 +517,7 @@ class _StoryListed extends ConsumerWidget {
           width: width,
           tag: tag,
           mark: mark,
-          onOpen: filmOpen(production, tag),
+          onOpen: opened(production, tag),
         ),
       };
     }
