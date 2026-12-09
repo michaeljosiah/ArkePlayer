@@ -8,6 +8,7 @@ import '../../../app/router/routes.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
+import '../../films/application/films.dart';
 import '../../library/presentation/item_menu.dart';
 import '../../parts/application/parts.dart';
 import '../../production/domain/production_kind.dart';
@@ -105,7 +106,7 @@ class DownloadsPane extends ConsumerWidget {
                 for (final world in worlds.where((installed) => !updatingIds.contains(installed.id)))
                   _WorldRow(
                     name: world.name,
-                    line: '${titleCount(world.productions.length)} · ${formatBytes(world.byteLength)}',
+                    line: '${titleCount(titlesOf(null, world))} · ${formatBytes(world.byteLength)}',
                     picture: libraryPicture(store, world.keyArt),
                     onOpen: () => context.go(Routes.libraryWorld(world.id)),
                     end: IconButton(

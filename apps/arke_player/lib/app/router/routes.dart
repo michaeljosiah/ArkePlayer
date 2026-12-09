@@ -39,6 +39,9 @@ abstract final class Routes {
   /// says.
   static String story(String worldId, String productionId) => '/story/$worldId/$productionId';
 
+  /// A film's or a series' trailer, over the tabs (P30 rule 5).
+  static String trailer(String worldId, String filmId) => '/trailer/$worldId/$filmId';
+
   /// A graphic novel in its reader, over the tabs (P20b – P20g), at the page it was left on.
   static String comic(String worldId, String productionId) => '/comic/$worldId/$productionId';
 }

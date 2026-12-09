@@ -10,6 +10,7 @@ import '../../../app/router/routes.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
+import '../../films/application/films.dart';
 import '../../settings/application/settings_controller.dart';
 import '../../settings/domain/device_settings.dart';
 import '../../settings/presentation/adult_ask.dart';
@@ -273,7 +274,7 @@ class WorldStart {
   /// `Chapter 3`, once a place is kept.
   final String? where;
 
-  bool get read => first != null && production.narration == null;
+  bool get read => first != null && production.narration == null && production.film == null;
 
   /// Begun, whether or not it can say where: a book's place is a position in its text.
   bool get begun => first?.inProgress ?? false;
@@ -284,13 +285,23 @@ class WorldStart {
 WorldStart? worldStart(LibraryWorld world, CatalogueWorld? listed, Map<String, LibraryItem> items) {
   final stories = world.productions.where((production) => production.music == null).toList();
   if (stories.isEmpty) return null;
-  LibraryItem? firstOf(LibraryProduction production) => items[production.narration] ?? bookNow(production, items);
+  LibraryItem? firstOf(LibraryProduction production) => items[production.narration] ?? items[production.film?.item] ?? bookNow(production, items);
   final going = stories.map((production) => (production, firstOf(production))).where((pair) => pair.$2?.inProgress ?? false).toList()
     ..sort((a, b) => b.$2!.place!.updatedAt.compareTo(a.$2!.place!.updatedAt));
   final named = listed?.startsAt == null ? null : stories.where((production) => production.id == listed!.startsAt!.id).firstOrNull;
-  final production = going.firstOrNull?.$1 ?? named ?? stories.first;
+  final production = going.firstOrNull?.$1 ?? named ?? stories.where((production) => production.film == null).firstOrNull ?? stories.first;
   final first = firstOf(production);
-  return WorldStart(production: production, first: first, book: production.narration == null ? null : bookNow(production, items), where: _whereIn(first));
+  return WorldStart(
+    production: production,
+    first: first,
+    book: production.narration == null ? null : bookNow(production, items),
+    // An episode says which it is, not the chapter of it.
+    where: switch (production.film) {
+      null => _whereIn(first),
+      LibraryFilm(:final series?) when first?.inProgress ?? false => episodeName(production.title, series.title, series.number),
+      _ => null,
+    },
+  );
 }
 
 String? _whereIn(LibraryItem? item) {
@@ -305,9 +316,11 @@ String? _whereIn(LibraryItem? item) {
 }
 
 /// Asks once on an 18+ world (P22e, call 42), before anything downloads or plays.
-Future<bool> mayOpen(BuildContext context, WidgetRef ref, CatalogueWorld? listed, {required String press}) async {
+///
+/// [bytes] is what the press would download, when that is not the whole world.
+Future<bool> mayOpen(BuildContext context, WidgetRef ref, CatalogueWorld? listed, {required String press, int? bytes}) async {
   if (listed == null || !listed.adult) return true;
-  final size = listed.installable ? formatBytes(worldBytes(listed)) : null;
+  final size = bytes != null ? formatBytes(bytes) : (listed.installable ? formatBytes(worldBytes(listed)) : null);
   return askAdult(context, ref, title: listed.name, line: [...listed.genres.take(1), ?size].join(' · '), press: 'I am 18 or older · $press');
 }
 
@@ -353,8 +366,10 @@ class WorldPress extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalogue = ref.watch(catalogueProvider).value ?? const <CatalogueWorld>[];
-    final held = ref.watch(installedWorldProvider(worldId));
-    final listed = listedFor(catalogue, held?.id ?? worldId);
+    final here = ref.watch(installedWorldProvider(worldId));
+    final listed = listedFor(catalogue, here?.id ?? worldId);
+    // Here only for a film got before the rest (SPEC-058 R-107): Start still brings the world.
+    final held = here != null && here.withoutEdition && listed?.package != null ? null : here;
     final state = ref.watch(installProvider(listed?.id ?? worldId));
     ref.listen(installProvider(listed?.id ?? worldId), (previous, next) {
       if (next is InstallFailed && previous is! InstallFailed && listed != null) showInstallRefusal(context, ref, listed, next.refusal);
@@ -383,7 +398,7 @@ class WorldPress extends ConsumerWidget {
         }
       }
 
-      final press = _Press(
+      final press = ShelfPress(
         primary: true,
         icon: Icons.play_arrow_rounded,
         label: verb,
@@ -397,13 +412,13 @@ class WorldPress extends ConsumerWidget {
         if (hug) press else Expanded(child: press),
         if (start.book case final book? when !hug) ...[
           const SizedBox(width: 8),
-          _Press(icon: Icons.menu_book_rounded, label: 'Read', fg: fg, bg: bg, onPressed: () => open(book, 'Read')),
+          ShelfPress(icon: Icons.menu_book_rounded, label: 'Read', fg: fg, bg: bg, onPressed: () => open(book, 'Read')),
         ],
       ];
     } else {
       if (listed == null || !listed.installable) return const SizedBox.shrink();
       final press = online
-          ? _Press(
+          ? ShelfPress(
               primary: true,
               icon: hug ? null : Icons.play_arrow_rounded,
               label: 'Start',
@@ -416,7 +431,7 @@ class WorldPress extends ConsumerWidget {
                 await ref.read(installProvider(listed.id).notifier).start(listed);
               },
             )
-          : _Press(primary: true, label: 'Start', detail: 'No connection', height: hug ? _hugHeight : ArkeSizes.widePress, fg: fg, bg: bg);
+          : ShelfPress(primary: true, label: 'Start', detail: 'No connection', height: hug ? _hugHeight : ArkeSizes.widePress, fg: fg, bg: bg);
       presses = [if (hug) press else Expanded(child: press)];
     }
     return Padding(
@@ -425,7 +440,7 @@ class WorldPress extends ConsumerWidget {
         mainAxisSize: hug ? MainAxisSize.min : MainAxisSize.max,
         children: [
           ...presses,
-          if (bell) ...[const SizedBox(width: 8), NotifyBell(worldId: held?.id ?? worldId, onMedia: onMedia)],
+          if (bell) ...[const SizedBox(width: 8), NotifyBell(worldId: here?.id ?? worldId, onMedia: onMedia)],
         ],
       ),
     );
@@ -434,8 +449,10 @@ class WorldPress extends ConsumerWidget {
 
 const _hugHeight = 40.0;
 
-class _Press extends StatelessWidget {
-  const _Press({
+/// A press on a page's picture, or off it in the theme's colours: the one that leads, or a quiet one
+/// beside it.
+class ShelfPress extends StatelessWidget {
+  const ShelfPress({
     required this.label,
     required this.fg,
     required this.bg,
@@ -444,6 +461,7 @@ class _Press extends StatelessWidget {
     this.onPressed,
     this.primary = false,
     this.height = ArkeSizes.widePress,
+    super.key,
   });
 
   final double height;

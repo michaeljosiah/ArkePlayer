@@ -207,7 +207,15 @@ class LibraryStore {
     final before = _worldCache.where((existing) => existing.id == world.id).firstOrNull?.productions.where((p) => p.id == production.id).firstOrNull;
     final gone = {...?before?.itemIds}..removeAll(items.map((item) => item.id));
     final ids = {for (final item in items) item.id};
-    _cache = List.unmodifiable([...items, ..._cache.where((existing) => !ids.contains(existing.id) && !gone.contains(existing.id))]);
+    // An update keeps the place of each item it brings again, as a world's new edition does.
+    final carried = [
+      for (final item in items)
+        if (_cache.where((held) => held.id == item.id).firstOrNull case final held? when held.place != null)
+          item.copyWith(place: held.place, finished: held.finished)
+        else
+          item,
+    ];
+    _cache = List.unmodifiable([...carried, ..._cache.where((existing) => !ids.contains(existing.id) && !gone.contains(existing.id))]);
     _worldCache = List.unmodifiable([for (final existing in _worldCache) existing.id == world.id ? world : existing]);
     await _write();
   });
@@ -268,6 +276,48 @@ class LibraryStore {
     final folder = worldDirectory(id);
     if (await folder.exists()) await folder.delete(recursive: true);
   });
+
+  /// Removes a production published on its own from its world (Player P30: an episode watched and
+  /// done with), and deletes its files. Its saves stay, so an episode keeps its tick. A world that
+  /// was only ever what came on its own goes with the last of it.
+  Future<void> removeProduction(String worldId, String productionId) async {
+    final world = _worldCache.where((world) => world.id == worldId).firstOrNull;
+    final production = world?.productions.where((production) => production.id == productionId).firstOrNull;
+    final package = production?.package;
+    if (world == null || production == null || package == null) return;
+    if (world.withoutEdition && world.productions.length == 1) {
+      final saves = {
+        for (final MapEntry(:key, :value) in _stories.entries)
+          if (key.startsWith('$worldId/')) key: value,
+      };
+      await removeWorld(worldId);
+      await _serial(() async {
+        _stories = Map.unmodifiable({..._stories, ...saves});
+        await _write();
+      });
+      return;
+    }
+    await _serial(() async {
+      final items = production.itemIds.toSet();
+      _cache = List.unmodifiable(_cache.where((item) => !items.contains(item.id)));
+      _worldCache = List.unmodifiable([
+        for (final existing in _worldCache)
+          if (existing.id == worldId)
+            existing.copyWith(
+              productions: [
+                for (final held in existing.productions)
+                  if (held.id != productionId) held,
+              ],
+              byteLength: existing.byteLength - package.byteLength,
+            )
+          else
+            existing,
+      ]);
+      await _write();
+      final folder = Directory(resolve(package.folder));
+      if (await folder.exists()) await folder.delete(recursive: true);
+    });
+  }
 
   /// Abandons a reserved folder whose file was refused or cancelled.
   Future<void> discard(String id) async {

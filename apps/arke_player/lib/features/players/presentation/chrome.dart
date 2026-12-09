@@ -211,7 +211,7 @@ class PlayerLabelPress extends StatelessWidget {
 
 /// The scrubber and its two times (Studio 156): played in full ink, the knob 14.
 class Scrubber extends StatelessWidget {
-  const Scrubber({required this.position, required this.length, required this.onSeek, this.trailing, super.key});
+  const Scrubber({required this.position, required this.length, required this.onSeek, this.trailing, this.chapters = const [], this.times = true, super.key});
 
   final Duration position;
   final Duration length;
@@ -219,6 +219,12 @@ class Scrubber extends StatelessWidget {
 
   /// What the right-hand time shows; the length by default.
   final String? trailing;
+
+  /// Where a film's chapters begin: the bar is broken there (P30e).
+  final List<Duration> chapters;
+
+  /// The two times under it; held sideways a film says them beside its presses (P3b).
+  final bool times;
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +242,9 @@ class Scrubber extends StatelessWidget {
             thumbColor: _fg,
             overlayColor: _fg.withValues(alpha: 0.12),
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
-            trackShape: const RectangularSliderTrackShape(),
+            trackShape: chapters.isEmpty || total == 0
+                ? const RectangularSliderTrackShape()
+                : _BrokenTrack([for (final start in chapters.skip(1)) (start.inMilliseconds / total).clamp(0.0, 1.0)]),
             padding: EdgeInsets.zero,
           ),
           child: Slider(
@@ -245,16 +253,58 @@ class Scrubber extends StatelessWidget {
             semanticFormatterCallback: (_) => '${formatClock(position)} of ${formatClock(length)}',
           ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(formatClock(position), style: time),
-            Text(trailing ?? formatClock(length), style: time),
-          ],
-        ),
+        if (times) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(formatClock(position), style: time),
+              Text(trailing ?? formatClock(length), style: time),
+            ],
+          ),
+        ],
       ],
     );
+  }
+}
+
+/// A bar broken where a film's chapters begin (P30e), each piece filled as far as it has played.
+class _BrokenTrack extends RectangularSliderTrackShape {
+  const _BrokenTrack(this.breaks);
+
+  /// 0 to 1 along the bar.
+  final List<double> breaks;
+
+  static const _gap = 3.0;
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset, {
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required Animation<double> enableAnimation,
+    required TextDirection textDirection,
+    required Offset thumbCenter,
+    Offset? secondaryOffset,
+    bool isDiscrete = false,
+    bool isEnabled = false,
+  }) {
+    final bar = getPreferredRect(parentBox: parentBox, offset: offset, sliderTheme: sliderTheme, isEnabled: isEnabled, isDiscrete: isDiscrete);
+    final played = Paint()..color = sliderTheme.activeTrackColor!;
+    final rest = Paint()..color = sliderTheme.inactiveTrackColor!;
+    final edges = [0.0, ...breaks, 1.0];
+    for (var i = 0; i + 1 < edges.length; i++) {
+      final left = bar.left + bar.width * edges[i] + (i == 0 ? 0 : _gap / 2);
+      final right = bar.left + bar.width * edges[i + 1] - (i + 2 == edges.length ? 0 : _gap / 2);
+      if (right <= left) continue;
+      final piece = Rect.fromLTRB(left, bar.top, right, bar.bottom);
+      context.canvas.drawRRect(RRect.fromRectAndRadius(piece, const Radius.circular(2)), rest);
+      if (thumbCenter.dx > left) {
+        final filled = Rect.fromLTRB(left, bar.top, thumbCenter.dx < right ? thumbCenter.dx : right, bar.bottom);
+        context.canvas.drawRRect(RRect.fromRectAndRadius(filled, const Radius.circular(2)), played);
+      }
+    }
   }
 }
 

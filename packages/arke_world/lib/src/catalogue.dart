@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:arke_library/arke_library.dart';
 
 import 'comic.dart';
+import 'film.dart';
 import 'manifest.dart';
 import 'music.dart';
 import 'story.dart';
@@ -49,6 +50,11 @@ class CatalogueProduction {
     this.music,
     this.story,
     this.comic,
+    this.film,
+    this.episode,
+    this.episodes = const [],
+    this.trailer,
+    this.next,
   });
 
   final String title;
@@ -89,15 +95,49 @@ class CatalogueProduction {
   /// same reason as [story]. Null when it is not a graphic novel.
   final CatalogueStory? comic;
 
+  /// Its film's package (SPEC-058 R-106, P30), or an episode's, pinned under a key of its own. Unlike
+  /// the others it is never fetched on its own: only when someone presses Get (call 60).
+  final CatalogueFilm? film;
+
+  /// The series it is an episode of, by id, and its number in it, as the list writes it. [parseCatalogue]
+  /// gathers a series' episodes into one title, so a listed world's productions hold the series, and
+  /// its [episodes] hold these.
+  final ({String series, int number})? episode;
+
+  /// A series' episodes in order (P30 rule 1): set on the series itself, the one title its world
+  /// shows for all of them.
+  final List<CatalogueProduction> episodes;
+
+  /// A film's or a series' trailer (P30 rule 5), played before anything is downloaded.
+  final CatalogueTrailer? trailer;
+
+  /// The next episode to come, once it has a date (P30 rule 6).
+  final ({int number, DateTime date})? next;
+
+  /// A series: one title, its episodes inside it.
+  bool get isSeries => episodes.isNotEmpty || next != null;
+
+  /// A film or a series, which opens the film's own page (P30).
+  bool get isFilm => film != null || isSeries;
+
+  /// The package pressed for or fetched: [alone], or a film this Player plays, on Get.
+  CataloguePackage? get pin => alone ?? (film != null && film!.playable ? film : null);
+
   /// The package this Player installs for it on its own (SPEC-058 R-72, R-83): its production package,
   /// or its story or graphic novel when this Player reads the document's version. One it does not read
   /// is never fetched (R-82).
-  CataloguePackage? get alone =>
-      package ?? (story != null && story!.playable ? story : null) ?? (comic != null && supportedComicVersions.contains(comic!.version) ? comic : null);
+  CataloguePackage? get alone => film != null
+      ? null
+      : package ?? (story != null && story!.playable ? story : null) ?? (comic != null && supportedComicVersions.contains(comic!.version) ? comic : null);
 
-  /// A story or graphic novel listed in a version this Player does not read: its tile says `Update
-  /// app` (P18 rule 7, P20h).
-  bool get needsNewerApp => (story != null && !story!.playable) || (comic != null && !supportedComicVersions.contains(comic!.version));
+  /// A story, graphic novel or film listed in a version this Player does not read: its tile says
+  /// `Update app` (P18 rule 7, P20h). A series does only when none of its episodes can be played.
+  bool get needsNewerApp {
+    if (isSeries) return episodes.isNotEmpty && episodes.every((episode) => episode.needsNewerApp);
+    // A film beside a story is the same thing for an older Player, so the film alone decides.
+    if (film case final film?) return !film.playable;
+    return (story != null && !story!.playable) || (comic != null && !supportedComicVersions.contains(comic!.version));
+  }
 }
 
 /// Where a world's package is and the bytes it must have. The digest is pinned by the build, as
@@ -139,6 +179,32 @@ class CatalogueStory extends CataloguePackage {
   /// Whether this Player plays it. One it does not shows `Update app` and is never fetched (P18 rule 7,
   /// call 21).
   bool get playable => supportedStoryVersions.contains(version);
+}
+
+/// A film package's pin (SPEC-058 R-106), with the version of the film document inside, as a story's is.
+class CatalogueFilm extends CataloguePackage {
+  const CatalogueFilm({
+    required super.url,
+    required super.byteLength,
+    required super.sha256,
+    required String super.edition,
+    required String super.fingerprint,
+    required this.version,
+  });
+
+  /// The film document's version.
+  final int version;
+
+  /// Whether this Player plays it. One it does not shows `Update app` and is never fetched.
+  bool get playable => supportedFilmVersions.contains(version);
+}
+
+/// A trailer published beside the list: one MP4, pinned as a package is.
+class CatalogueTrailer extends CataloguePackage {
+  const CatalogueTrailer({required super.url, required super.byteLength, required super.sha256});
+
+  /// A minute or two at a phone's size; anything past this is not a trailer.
+  static const maxBytes = 64 * 1024 * 1024;
 }
 
 /// A chapter a part brings, as Discover, New and a notification name it before it is fetched.
@@ -213,9 +279,11 @@ class CatalogueWorld {
   /// An age of 18 or more: Start, Play and Read ask first (P22e, call 42).
   bool get adult => (int.tryParse(age?.replaceAll('+', '') ?? '') ?? 0) >= 18;
 
-  /// What Start opens (call 39): the production the list names, else its first story.
+  /// What Start opens (call 39): the production the list names, else its first story. Never a film by
+  /// itself, which Start does not bring (P30 rule 4).
   CatalogueProduction? get startsAt =>
       productions.where((production) => production.id != null && production.id == start).firstOrNull ??
+      productions.where((production) => production.music == null && !production.isFilm).firstOrNull ??
       productions.where((production) => production.music == null).firstOrNull ??
       productions.firstOrNull;
 
@@ -230,7 +298,8 @@ class CatalogueWorld {
   /// The world's edition, when published. Productions may be published first on their own.
   final CataloguePackage? package;
 
-  /// At least one published package this Player understands, including a standalone story.
+  /// At least one published package this Player understands, including a standalone story. A film is
+  /// got on its own page, so a world of films alone has nothing for Start to bring.
   bool get installable => package != null || productions.any((production) => production.alone != null);
 
   /// All supported packages needed for a first install.
@@ -327,6 +396,84 @@ CatalogueStory? _story(Object? value, String what) {
   return CatalogueStory(url: pin.url, byteLength: pin.byteLength, sha256: pin.sha256, edition: pin.edition!, fingerprint: pin.fingerprint!, version: version);
 }
 
+/// A listed production's film (SPEC-058 R-106), as [_story] reads a story's.
+CatalogueFilm? _film(Object? value, String what) {
+  final pin = _story(value, what);
+  if (pin == null) return null;
+  return CatalogueFilm(
+    url: pin.url,
+    byteLength: pin.byteLength,
+    sha256: pin.sha256,
+    edition: pin.edition!,
+    fingerprint: pin.fingerprint!,
+    version: pin.version,
+  );
+}
+
+CatalogueTrailer? _trailer(Object? value, String what) {
+  if (value == null) return null;
+  if (value case {'url': final String url, 'byteLength': final int byteLength, 'sha256': final String sha256}) {
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.scheme == 'https' && uri.host.isNotEmpty && byteLength > 0 && byteLength <= CatalogueTrailer.maxBytes && _digest.hasMatch(sha256)) {
+      return CatalogueTrailer(url: uri, byteLength: byteLength, sha256: sha256);
+    }
+  }
+  throw FormatException('$what trailer');
+}
+
+({String series, int number})? _episode(Object? value, String what) {
+  if (value == null) return null;
+  if (value case {'id': final String id, 'number': final int number} when _slug.hasMatch(id) && number > 0 && number <= maxFilmEpisode) {
+    return (series: id, number: number);
+  }
+  throw FormatException('$what series');
+}
+
+/// Gathers each of a world's series into one title (SPEC-058 R-106, P30 rule 1), where its first
+/// episode was listed; a series with none out yet goes last, once it has a date. The list writes the
+/// episodes as productions of their own, so a Player from before films still shows them.
+List<CatalogueProduction> _gathered(List<CatalogueProduction> productions, Object? raw, String what) {
+  if (raw == null) return productions;
+  if (raw is! List<Object?>) throw FormatException('$what series');
+  final gathered = [...productions];
+  final ids = {for (final production in productions) ?production.id};
+  for (final value in raw) {
+    if (value is! Map<String, Object?>) throw FormatException('$what series');
+    final id = value['id'];
+    final title = value['title'];
+    if (id is! String || !_slug.hasMatch(id) || !ids.add(id) || title is! String || title.trim().isEmpty) throw FormatException('$what series $id');
+    final pins = _pins(value['pins'], '$what series $id');
+    final next = switch (value['next']) {
+      null => null,
+      {'number': final int number, 'date': final Object? date} when number > 0 && number <= maxFilmEpisode && parseDay(date) != null => (
+        number: number,
+        date: parseDay(date)!,
+      ),
+      _ => throw FormatException('$what series $id next'),
+    };
+    final episodes = productions.where((production) => production.episode?.series == id).toList()
+      ..sort((a, b) => a.episode!.number.compareTo(b.episode!.number));
+    if (episodes.isEmpty && next == null) continue;
+    final first = episodes.isEmpty ? gathered.length : gathered.indexOf(episodes.reduce((a, b) => gathered.indexOf(a) < gathered.indexOf(b) ? a : b));
+    final series = CatalogueProduction(
+      title: title,
+      kind: 'Series · ${episodes.length == 1 ? '1 episode' : '${episodes.length} episodes'}',
+      id: id,
+      picture: value['picture'] as String? ?? episodes.firstOrNull?.picture,
+      tall: value['tall'] as String? ?? episodes.firstOrNull?.tall,
+      picturePin: _picturePin(pins, 'picture', '$what series $id') ?? episodes.firstOrNull?.picturePin,
+      tallPin: _picturePin(pins, 'tall', '$what series $id') ?? episodes.firstOrNull?.tallPin,
+      episodes: List.unmodifiable(episodes),
+      trailer: _trailer(value['trailer'], '$what series $id'),
+      next: next,
+    );
+    gathered
+      ..insert(first, series)
+      ..removeWhere((production) => production.episode?.series == id);
+  }
+  return gathered;
+}
+
 /// A listed production's music kind (R-71), one of the three a music document names. A kind this
 /// Player does not know reads as none, so the production is simply not placed under Music: refusing
 /// it would make every released Player ignore the whole fetched list, editions and parts included,
@@ -378,6 +525,9 @@ Catalogue parseCatalogue(String text) {
             music: _musicKind(production['music'], 'catalogue world $id production'),
             story: _story(production['story'], 'catalogue world $id production'),
             comic: _story(production['comic'], 'catalogue world $id production comic'),
+            film: _film(production['film'], 'catalogue world $id production film'),
+            episode: _episode(production['series'], 'catalogue world $id production'),
+            trailer: _trailer(production['trailer'], 'catalogue world $id production'),
           )
         else
           throw FormatException('catalogue world $id production'),
@@ -467,7 +617,7 @@ Catalogue parseCatalogue(String text) {
         logline: raw['logline'] as String?,
         keyArt: raw['keyArt'] as String?,
         keyArtPin: _picturePin(_pins(raw['pins'], 'catalogue world $id'), 'keyArt', 'catalogue world $id'),
-        productions: List.unmodifiable(productions),
+        productions: List.unmodifiable(_gathered(productions, raw['series'], 'catalogue world $id')),
         package: pinned('package'),
         guide: pinned('guide'),
         replaces: List.unmodifiable(replaces.cast<String>()),
@@ -512,7 +662,33 @@ Catalogue newestCatalogue(Catalogue shipped, Catalogue? kept) {
   // A world the app ships under an id the fetched one replaces keeps its pictures.
   CatalogueWorld? shippedAs(CatalogueWorld world) => bundled[world.id] ?? world.replaces.map((id) => bundled[id]).nonNulls.firstOrNull;
   CatalogueProduction? shippedProduction(CatalogueWorld world, CatalogueProduction production) =>
-      shippedAs(world)?.productions.where((shippedProduction) => shippedProduction.title == production.title).firstOrNull;
+      // By id where both have one: a series and the book it is made from may have one title.
+      shippedAs(world)?.productions.where((shipped) => shipped.id != null && shipped.id == production.id).firstOrNull ??
+      shippedAs(world)?.productions
+          .where((shipped) => (shipped.id == null || production.id == null || !shipped.isSeries && !production.isSeries) && shipped.title == production.title)
+          .firstOrNull;
+  // An episode the app ships, inside its series.
+  CatalogueProduction? shippedEpisode(CatalogueWorld world, CatalogueProduction episode) =>
+      shippedAs(world)?.productions.expand((production) => production.episodes).where((shipped) => shipped.id == episode.id && shipped.id != null).firstOrNull;
+  CatalogueProduction dressed(CatalogueWorld world, CatalogueProduction production, CatalogueProduction? shipped) => CatalogueProduction(
+    title: production.title,
+    kind: production.kind,
+    picture: shipped?.picture,
+    tall: shipped?.tall,
+    picturePin: production.picturePin,
+    tallPin: production.tallPin,
+    id: production.id,
+    schedule: production.schedule,
+    package: production.package,
+    music: production.music,
+    story: production.story,
+    comic: production.comic,
+    film: production.film,
+    episode: production.episode,
+    episodes: List.unmodifiable([for (final episode in production.episodes) dressed(world, episode, shippedEpisode(world, episode))]),
+    trailer: production.trailer,
+    next: production.next,
+  );
   return Catalogue(
     serial: kept.serial,
     feature: kept.feature,
@@ -528,23 +704,7 @@ Catalogue newestCatalogue(Catalogue shipped, Catalogue? kept) {
           logline: world.logline,
           keyArt: shippedAs(world)?.keyArt,
           keyArtPin: world.keyArtPin,
-          productions: List.unmodifiable([
-            for (final production in world.productions)
-              CatalogueProduction(
-                title: production.title,
-                kind: production.kind,
-                picture: shippedProduction(world, production)?.picture,
-                tall: shippedProduction(world, production)?.tall,
-                picturePin: production.picturePin,
-                tallPin: production.tallPin,
-                id: production.id,
-                schedule: production.schedule,
-                package: production.package,
-                music: production.music,
-                story: production.story,
-                comic: production.comic,
-              ),
-          ]),
+          productions: List.unmodifiable([for (final production in world.productions) dressed(world, production, shippedProduction(world, production))]),
           package: world.package,
           guide: world.guide,
           replaces: world.replaces,
@@ -600,10 +760,10 @@ List<CatalogueProduction> missingProductions(CatalogueWorld listed, LibraryWorld
 ];
 
 /// The productions whose own package in the list is not the one installed (R-72, R-83): each is that
-/// production's Update, pressed as an edition's is (P12 call 9).
+/// production's Update, pressed as an edition's is (P12 call 9). A series' are its episodes'.
 List<CatalogueProduction> productionUpdates(CatalogueWorld listed, LibraryWorld installed) => [
-  for (final production in listed.productions)
-    if ((production.alone, installedProduction(production, installed)?.package) case (final pin?, final held?) when pin.fingerprint != held.fingerprint)
+  for (final production in listed.productions.expand((production) => production.isSeries ? production.episodes : [production]))
+    if ((production.pin, installedProduction(production, installed)?.package) case (final pin?, final held?) when pin.fingerprint != held.fingerprint)
       production,
 ];
 

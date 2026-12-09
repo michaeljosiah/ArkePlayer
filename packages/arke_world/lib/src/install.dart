@@ -168,7 +168,13 @@ class WorldInstaller {
     final needed = await _checkSpace(world.downloadBytes);
     final staging = await store.stageWorld();
     try {
-      if (package == null) return await _installStandaloneWorld(world, staging, onStep, control);
+      if (package == null) {
+        final alone = [
+          for (final production in world.productions)
+            if (production.alone != null) production,
+        ];
+        return await _installStandaloneWorld(world, alone, staging, onStep, control);
+      }
       final zip = '${staging.path}${Platform.pathSeparator}package.zip';
       await _download(package, zip, onStep, control);
       control._check();
@@ -184,7 +190,13 @@ class WorldInstaller {
 
   /// A first standalone production creates a local world container, not a fabricated edition.
   /// Every supported production is verified before this container becomes visible in the library.
-  Future<LibraryWorld> _installStandaloneWorld(CatalogueWorld listed, Directory staging, void Function(InstallStep step)? onStep, InstallCancel control) async {
+  Future<LibraryWorld> _installStandaloneWorld(
+    CatalogueWorld listed,
+    List<CatalogueProduction> productions,
+    Directory staging,
+    void Function(InstallStep step)? onStep,
+    InstallCancel control,
+  ) async {
     final content = Directory('${staging.path}${Platform.pathSeparator}world');
     final container = LibraryWorld(
       id: listed.id,
@@ -195,7 +207,7 @@ class WorldInstaller {
       installedAt: DateTime.now().toUtc(),
       productions: const [],
     );
-    final (world, items) = await _stageProductions(container, const [], content, staging, listed.productions, onStep, control);
+    final (world, items) = await _stageProductions(container, const [], content, staging, productions, onStep, control);
     // Keep a checked cover independently of a production's folder, which a later update replaces.
     final picture = world.productions.map((production) => production.picture).whereType<String>().firstOrNull;
     String? keyArt;
@@ -284,9 +296,24 @@ class WorldInstaller {
     Future<void> Function()? beforeSwap,
     File? from,
   }) async {
-    final pin = listed.alone;
+    final pin = listed.pin;
     final installed = store.worlds.where((existing) => world.covers(existing.id)).firstOrNull;
-    if (pin == null || installed == null) throw const NotAPackage();
+    if (pin == null) throw const NotAPackage();
+    if (installed == null) {
+      // A film got before anything else of its world (R-107): it comes alone, and its world's page
+      // still offers Start.
+      if (listed.film == null) throw const NotAPackage();
+      final control = cancel ?? InstallCancel();
+      final needed = await _checkSpace(pin.byteLength);
+      final staging = await store.stageWorld();
+      try {
+        return await _installStandaloneWorld(world, [listed], staging, onStep, control);
+      } on FileSystemException catch (error) {
+        throw await _full(error, needed);
+      } finally {
+        if (await staging.exists()) await staging.delete(recursive: true);
+      }
+    }
     final present = installedProduction(listed, installed);
     if (present?.package?.fingerprint case final held? when held == pin.fingerprint && !incomplete(listed, present!)) return installed;
     final control = cancel ?? InstallCancel();
@@ -329,7 +356,19 @@ class WorldInstaller {
     void Function(InstallStep step)? onStep,
     InstallCancel control,
   ) async {
-    final (world, items) = await _stageProductions(prepared.world, prepared.items, prepared.content, prepared.staging, listed, onStep, control);
+    // A film is never brought by its world (R-107): only Get brings one.
+    final (world, items) = await _stageProductions(
+      prepared.world,
+      prepared.items,
+      prepared.content,
+      prepared.staging,
+      [
+        for (final production in listed)
+          if (production.alone != null) production,
+      ],
+      onStep,
+      control,
+    );
     return PreparedWorld(
       manifest: prepared.manifest,
       world: world,
@@ -351,7 +390,7 @@ class WorldInstaller {
   ) async {
     final alone = [
       for (final production in listed)
-        if (production.alone != null && installedProduction(production, initial) == null) production,
+        if (production.pin != null && installedProduction(production, initial) == null) production,
     ];
     var world = initial;
     final items = [...initialItems];
@@ -359,13 +398,13 @@ class WorldInstaller {
     for (final production in alone) {
       control._check();
       final zip = '${staging.path}${separator}production.zip';
-      await _download(production.alone!, zip, onStep, control);
+      await _download(production.pin!, zip, onStep, control);
       control._check();
       // Checked aside, then moved to the folder its own production id names, which its files' paths
       // are under.
       final checked = Directory('${staging.path}${separator}production');
       final (added, addedItems) = await _describeProduction(zip, checked, world.id, production, onStep, control);
-      if (added.package!.fingerprint != production.alone!.fingerprint) throw const FilesDoNotMatch(1);
+      if (added.package!.fingerprint != production.pin!.fingerprint) throw const FilesDoNotMatch(1);
       final to = Directory('${content.path}${separator}_productions$separator${added.id}');
       await to.parent.create(recursive: true);
       await checked.rename(to.path);
@@ -420,9 +459,11 @@ class WorldInstaller {
     // A story is never listed as a production's `package` (SPEC-058 R-82), so one there is a mistake in
     // the list: it is refused, as it was before schema 6, rather than installed under the wrong key.
     // Nor is what its `story` pins anything but a story.
-    if ((production.story != null) != (listed.package == null && listed.story != null)) throw const NotAPackage();
+    if ((production.story != null) != (listed.package == null && listed.film == null && listed.story != null)) throw const NotAPackage();
     // And a comic only ever under its own `comic` (SPEC-064 R-51; P20 call 28).
-    if ((production.comic != null) != (listed.package == null && listed.comic != null)) throw const NotAPackage();
+    if ((production.comic != null) != (listed.package == null && listed.film == null && listed.comic != null)) throw const NotAPackage();
+    // And a film only ever under its own `film` (R-106).
+    if ((production.film != null) != (listed.film != null)) throw const NotAPackage();
     final folder = 'worlds/$worldId/_productions/${production.id}';
     final (described, items) = await _describe(manifest, content, under: folder);
     final bytes = manifest.assets.values.fold(0, (sum, asset) => sum + asset.byteLength);
@@ -440,6 +481,7 @@ class WorldInstaller {
         // page showed the title over its first page and nothing else (2026-10-30, The Ledger of Nights,
         // drawn, on the owner's Fold).
         comic: described.productions.single.comic,
+        film: described.productions.single.film,
         package: LibraryProductionPackage(
           edition: manifest.edition,
           fingerprint: editionFingerprint(manifest),
@@ -596,6 +638,24 @@ class WorldInstaller {
       throw await _full(error, needed);
     } finally {
       if (await staging.exists()) await staging.delete(recursive: true);
+    }
+  }
+
+  /// Fetches a film's trailer (Player P30 rule 5), checked against its pin, and keeps it beside the
+  /// library for the next time. One is kept: a trailer is watched before a film, not collected.
+  Future<File> fetchTrailer(CatalogueTrailer pin, {InstallCancel? cancel}) async {
+    final folder = Directory('${store.root.parent.path}${Platform.pathSeparator}trailers');
+    final file = File('${folder.path}${Platform.pathSeparator}${pin.sha256}.mp4');
+    if (await file.exists() && await file.length() == pin.byteLength) return file;
+    await _checkSpace(pin.byteLength);
+    if (await folder.exists()) await folder.delete(recursive: true);
+    await folder.create(recursive: true);
+    final partial = File('${file.path}.part');
+    try {
+      await _download(pin, partial.path, null, cancel ?? InstallCancel());
+      return await partial.rename(file.path);
+    } finally {
+      if (await partial.exists()) await partial.delete();
     }
   }
 
@@ -978,6 +1038,36 @@ class WorldInstaller {
       final story = manifest.stories[production.id];
       // Nor does a graphic novel: it keeps its place by page (P20 rule 8).
       final comic = manifest.comics[production.id];
+      // A film is an item, as an added one is, so Continue, the player and its place are the same.
+      final film = manifest.films[production.id];
+      String? filmId;
+      if (film != null) {
+        final asset = manifest.assets[film.video]!;
+        final MediaInfo info;
+        try {
+          info = await Isolate.run(() => readMediaInfo('${content.path}$separator${asset.path.replaceAll('/', separator)}', FileFormat.mp4));
+        } on UnreadableFile {
+          throw const NotAPackage();
+        }
+        if (info.protectedFile) throw const NotAPackage();
+        filmId = '${manifest.id}.${production.id}.film';
+        items.add(
+          LibraryItem(
+            id: filmId,
+            format: FileFormat.mp4,
+            title: production.title,
+            author: production.author,
+            duration: film.length,
+            byteLength: asset.byteLength,
+            addedAt: now,
+            file: stored(asset),
+            cover: picture ?? keyArt,
+            captions: film.captions == null ? null : stored(manifest.assets[film.captions]!),
+            chapters: [for (final chapter in film.chapters) Chapter(title: chapter.title, start: chapter.start)],
+            worldId: manifest.id,
+          ),
+        );
+      }
       productions.add(
         LibraryProduction(
           id: production.id,
@@ -1013,6 +1103,16 @@ class WorldInstaller {
                   aspect: comic.aspect,
                   chapters: comic.chapters.length,
                   pages: comic.pages.length,
+                ),
+          film: film == null
+              ? null
+              : LibraryFilm(
+                  document: stored(manifest.assets[production.film]!),
+                  item: filmId!,
+                  length: film.length,
+                  series: film.series == null ? null : (id: film.series!.id, title: film.series!.title, number: film.series!.number),
+                  reaches: film.reaches == null ? null : (production: film.reaches!.production, chapter: film.reaches!.chapter),
+                  tall: production.tall == null ? null : stored(manifest.assets[production.tall]!),
                 ),
         ),
       );

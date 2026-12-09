@@ -78,7 +78,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (hit.entry case final entry?) {
         context.push(Routes.guideEntry(page, entry.id));
       } else {
-        context.push(page);
+        // A film or a series has a page of its own (P30).
+        final film = hit.kind == SearchKind.title && hit.world.productions.any((production) => production.id == hit.production && production.isFilm);
+        context.push(film ? Routes.production(page, hit.production!) : page);
       }
     }
 

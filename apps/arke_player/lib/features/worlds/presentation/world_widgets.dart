@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
+import '../../films/application/films.dart';
 import '../../parts/application/notices.dart';
 import '../../production/domain/production_kind.dart';
 import '../../settings/application/settings_controller.dart';
@@ -605,7 +606,7 @@ Future<void> showInstallRefusal(
   bool updating = false,
   CatalogueProduction? production,
 }) async {
-  final package = production?.alone ?? world.package;
+  final package = production?.pin ?? world.package;
   final again = await showArkeSheet<bool>(
     context,
     title: null,
@@ -729,7 +730,7 @@ Future<void> showWorldMenu(BuildContext context, WidgetRef ref, LibraryWorld wor
           children: [
             row('Name', world.name),
             row('Edition', world.edition),
-            row('Titles', '${world.productions.length}'),
+            row('Titles', '${titlesOf(null, world)}'),
             row('Size', formatBytes(world.byteLength)),
             row('Added', '${added.day} ${_months[added.month - 1]} ${added.year}'),
           ],

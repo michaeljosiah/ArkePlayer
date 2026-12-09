@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:arke_publication/arke_publication.dart';
 
 import 'comic.dart';
+import 'film.dart';
 import 'guide.dart';
 import 'listening.dart';
 import 'music.dart';
@@ -19,9 +20,9 @@ const worldPackageFormat = 'arke-world-package';
 /// adds the world's `guide`, and a package with the guide alone; schema 4 (SPEC-058 R-46) is a part,
 /// the chapters released since an edition; schema 5 (R-68 – R-70) is a production package, one
 /// production published alone beside the edition, which may be music; schema 6 (R-79) lets that
-/// production be an interactive story; schema 7 (SPEC-064 R-50) lets it be a graphic novel. Schemas 1
-/// to 6 are still read.
-const worldSchemaVersion = 7;
+/// production be an interactive story; schema 7 (SPEC-064 R-50) lets it be a graphic novel; schema 8 (SPEC-058
+/// R-104) lets it be a film. Schemas 1 to 7 are still read.
+const worldSchemaVersion = 8;
 
 /// A world package's media, by the role it plays: the book a reader opens, the narration the
 /// audio player plays, and the pictures shown around them.
@@ -118,6 +119,7 @@ class WorldProduction {
     this.music,
     this.story,
     this.comic,
+    this.film,
   });
 
   final String id;
@@ -125,7 +127,7 @@ class WorldProduction {
   final String? author;
   final String? picture;
 
-  /// Its Tall cover (R-79, R-57), upright; only a story's, from schema 6.
+  /// Its Tall cover (R-79, R-57), upright; only a story's, from schema 6, or a film's.
   final String? tall;
   final String? book;
   final String? narration;
@@ -140,6 +142,9 @@ class WorldProduction {
   /// The comic document's asset id: a graphic novel (SPEC-064 R-50, P20), from schema 7.
   final String? comic;
 
+  /// The film document's asset id: a film, or an episode of a series (SPEC-058 R-104, P30), from schema 8.
+  final String? film;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'title': title,
@@ -152,6 +157,7 @@ class WorldProduction {
     if (music != null) 'music': music,
     if (story != null) 'story': story,
     if (comic != null) 'comic': comic,
+    if (film != null) 'film': film,
   };
 }
 
@@ -173,6 +179,7 @@ class WorldManifest {
     this.music = const {},
     this.stories = const {},
     this.comics = const {},
+    this.films = const {},
     this.guideDocument,
     this.part,
     this.alone = false,
@@ -201,7 +208,7 @@ class WorldManifest {
   /// Set when this package is a part, the chapters released after an edition (SPEC-058 R-46).
   final WorldPart? part;
 
-  /// True when this package is a production published alone, schema 5 or 6 (SPEC-058 R-68, R-79): it
+  /// True when this package is a production published alone, schema 5 to 8 (SPEC-058 R-68, R-79): it
   /// lands beside its world's edition, never in its place.
   final bool alone;
 
@@ -221,6 +228,10 @@ class WorldManifest {
   /// from `readWorldManifest` alone.
   final Map<String, ComicDocument> comics;
 
+  /// Each film's document, by production id, once the package reader has read them; empty from
+  /// `readWorldManifest` alone.
+  final Map<String, FilmDocument> films;
+
   /// The assets `world.json` itself names.
   Set<String> get namedAssets => {
     ?keyArt,
@@ -234,6 +245,7 @@ class WorldManifest {
       ?production.music,
       ?production.story,
       ?production.comic,
+      ?production.film,
     ],
   };
 
@@ -243,6 +255,7 @@ class WorldManifest {
     Map<String, MusicDocument> music = const {},
     Map<String, StoryDocument> stories = const {},
     Map<String, ComicDocument> comics = const {},
+    Map<String, FilmDocument> films = const {},
   }) => WorldManifest(
     id: id,
     edition: edition,
@@ -257,6 +270,7 @@ class WorldManifest {
     music: Map.unmodifiable(music),
     stories: Map.unmodifiable(stories),
     comics: Map.unmodifiable(comics),
+    films: Map.unmodifiable(films),
     guideDocument: guide,
     part: part,
     alone: alone,
@@ -311,6 +325,7 @@ const _productionKeys2 = {..._productionKeys, 'listening'};
 const _productionKeys5 = {..._productionKeys2, 'music'};
 const _productionKeys6 = {..._productionKeys5, 'story', 'tall'};
 const _productionKeys7 = {..._productionKeys6, 'comic'};
+const _productionKeys8 = {..._productionKeys7, 'film'};
 const _assetKeys = {'path', 'mediaType', 'byteLength', 'sha256'};
 const _maxAssets = 4096;
 const _maxAssetBytes = 64 * 1024 * 1024 * 1024;
@@ -434,7 +449,9 @@ WorldManifestRead readWorldManifest(String text) {
     if (raw is! Map<String, Object?>) return notAPackage('production');
     final extra = raw.keys.where(
       (key) =>
-          !(version >= 7
+          !(version >= 8
+                  ? _productionKeys8
+                  : version >= 7
                   ? _productionKeys7
                   : version >= 6
                   ? _productionKeys6
@@ -457,7 +474,9 @@ WorldManifestRead readWorldManifest(String text) {
     final music = raw['music'] == null ? null : role(raw['music'], const {musicMediaType});
     final story = raw['story'] == null ? null : role(raw['story'], const {storyMediaType});
     final comic = raw['comic'] == null ? null : role(raw['comic'], const {comicMediaType});
+    final film = raw['film'] == null ? null : role(raw['film'], const {filmMediaType});
     if ((raw['comic'] != null && comic == null) ||
+        (raw['film'] != null && film == null) ||
         (raw['picture'] != null && picture == null) ||
         (raw['tall'] != null && tall == null) ||
         (raw['book'] != null && book == null) ||
@@ -480,9 +499,13 @@ WorldManifestRead readWorldManifest(String text) {
     if (comic != null && (book != null || narration != null || listening != null || music != null || story != null)) {
       return notAPackage('production $productionId names a comic beside something else');
     }
-    // A Tall cover is a story's (R-79); every other production's comes with Arke's list (R-57).
-    if (tall != null && story == null) return notAPackage('production $productionId names a Tall cover');
-    if (book == null && narration == null && listening == null && music == null && story == null && comic == null) {
+    // A film is watched on its own (R-104): its document in place of everything else.
+    if (film != null && (book != null || narration != null || listening != null || music != null || story != null || comic != null)) {
+      return notAPackage('production $productionId names a film beside something else');
+    }
+    // A Tall cover is a story's (R-79) or a film's; every other production's comes with Arke's list (R-57).
+    if (tall != null && story == null && film == null) return notAPackage('production $productionId names a Tall cover');
+    if (book == null && narration == null && listening == null && music == null && story == null && comic == null && film == null) {
       return notAPackage('production $productionId has nothing to play');
     }
     // A single narration file cannot be added to: a part's chapters come as a listening document.
@@ -500,6 +523,7 @@ WorldManifestRead readWorldManifest(String text) {
         music: music,
         story: story,
         comic: comic,
+        film: film,
       ),
     );
   }
@@ -509,12 +533,17 @@ WorldManifestRead readWorldManifest(String text) {
   // a Player that reads 5 and not 6 is never kept from a package it could play.
   if (version == 6 && productions.single.story == null) return notAPackage('a schema 6 package is a story published alone');
   // Schema 7 exists for graphic novels (SPEC-064 R-50), so a Player that reads 6 is never kept from a story.
-  if (version >= 7 && productions.single.comic == null) return notAPackage('a schema 7 package is a comic published alone');
+  if (version == 7 && productions.single.comic == null) return notAPackage('a schema 7 package is a comic published alone');
+  // And schema 8 for films (R-104), so a Player that reads 7 is never kept from a graphic novel.
+  if (version >= 8 && productions.single.film == null) return notAPackage('a schema 8 package is a film published alone');
   // Every file is one the world uses: nothing unreferenced rides along (SPEC-048 R-13). The files a
   // listening document, a music document, a story document or a guide names are known only once it is
   // read, so with one the package reader makes this check instead.
   if (guide == null &&
-      productions.every((production) => production.listening == null && production.music == null && production.story == null && production.comic == null)) {
+      productions.every(
+        (production) =>
+            production.listening == null && production.music == null && production.story == null && production.comic == null && production.film == null,
+      )) {
     final unused = assets.keys.where((assetId) => !used.contains(assetId));
     if (unused.isNotEmpty) return notAPackage('unused assets ${unused.join(', ')}');
   }

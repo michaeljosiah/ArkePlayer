@@ -5,6 +5,7 @@ import 'package:archive/archive_io.dart';
 import 'package:arke_publication/arke_publication.dart';
 
 import 'comic.dart';
+import 'film.dart';
 import 'guide.dart';
 import 'listening.dart';
 import 'manifest.dart';
@@ -133,6 +134,15 @@ WorldManifest readWorldPackage(String zipPath) {
         ComicRefused(:final refusal, :final reason) => throw WorldPackageRefused(refusal, reason),
       };
     }
+    // And a film's (SPEC-058 R-105): its video, its stills and its captions.
+    final films = <String, FilmDocument>{};
+    for (final production in manifest.productions) {
+      if (production.film == null) continue;
+      films[production.id] = switch (readFilm(document(production.film!, _maxStoryBytes, 'film document'), manifest.assets)) {
+        FilmOk(:final document) => document,
+        FilmRefused(:final refusal, :final reason) => throw WorldPackageRefused(refusal, reason),
+      };
+    }
     // The guide is read now too, so the files it names are known (SPEC-059 R-14).
     final guide = manifest.guide == null
         ? null
@@ -140,19 +150,20 @@ WorldManifest readWorldPackage(String zipPath) {
             GuideOk(:final guide) => guide,
             GuideRefused(:final refusal, :final reason) => throw WorldPackageRefused(refusal, reason),
           };
-    if (listening.isNotEmpty || music.isNotEmpty || stories.isNotEmpty || comics.isNotEmpty || guide != null) {
+    if (listening.isNotEmpty || music.isNotEmpty || stories.isNotEmpty || comics.isNotEmpty || films.isNotEmpty || guide != null) {
       final used = {
         ...manifest.namedAssets,
         for (final document in listening.values) ...document.assetIds,
         for (final document in music.values) ...document.assetIds,
         for (final document in stories.values) ...document.assetIds,
         for (final document in comics.values) ...document.assetIds,
+        for (final document in films.values) ...document.assetIds,
         ...?guide?.assetIds,
       };
       final unused = manifest.assets.keys.where((assetId) => !used.contains(assetId));
       if (unused.isNotEmpty) throw notAPackage('unused assets ${unused.take(3).join(', ')}');
     }
-    return manifest.withDocuments(listening, guide, music: music, stories: stories, comics: comics);
+    return manifest.withDocuments(listening, guide, music: music, stories: stories, comics: comics, films: films);
   } finally {
     input.closeSync();
   }

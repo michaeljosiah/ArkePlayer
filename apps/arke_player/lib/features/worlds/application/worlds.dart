@@ -145,7 +145,9 @@ final installedWorldProvider = Provider.family<LibraryWorld?, String>((ref, worl
 final worldUpdateProvider = Provider.family<CatalogueWorld?, String>((ref, worldId) {
   final installed = ref.watch(libraryWorldsProvider).value?.where((world) => world.id == worldId).firstOrNull;
   final listed = listedFor(ref.watch(catalogueProvider).value ?? const [], worldId);
-  return installed != null && listed != null && hasUpdate(listed, installed) ? listed : null;
+  // What came alone before its world is not an older edition of it: its page offers Start (R-107).
+  if (installed == null || installed.withoutEdition || listed == null) return null;
+  return hasUpdate(listed, installed) ? listed : null;
 });
 
 /// Every installed world, kept current as worlds are installed and removed.
@@ -233,7 +235,9 @@ class InstallController extends Notifier<InstallState> {
   Future<void> start(CatalogueWorld world) async {
     if (state is Installing) return;
     final cancel = _cancel = InstallCancel();
-    final updating = ref.read(libraryWorldsProvider).value?.any((installed) => world.covers(installed.id)) ?? false;
+    final here = ref.read(libraryWorldsProvider).value?.where((installed) => world.covers(installed.id)) ?? const <LibraryWorld>[];
+    // What came alone before its world (R-107) is here, but this is its first install all the same.
+    final updating = here.any((installed) => !installed.withoutEdition);
     state = Installing(Downloading(0, world.downloadBytes), updating: updating);
     try {
       final installer = await ref.read(worldInstallerProvider.future);
@@ -241,7 +245,7 @@ class InstallController extends Notifier<InstallState> {
         if (!cancel.isCancelled) state = Installing(step, updating: updating);
       }
 
-      if (updating) {
+      if (here.isNotEmpty && world.package != null) {
         await installer.update(world, cancel: cancel, onStep: onStep, beforeSwap: () => _released(world));
       } else {
         await installer.install(world, cancel: cancel, onStep: onStep);
@@ -311,7 +315,8 @@ class ProductionInstallController extends Notifier<InstallState> {
   Future<void> start(CatalogueWorld world, CatalogueProduction production) async {
     if (state is Installing) return;
     final cancel = _cancel = InstallCancel();
-    state = Installing(Downloading(0, production.alone?.byteLength ?? 0), updating: true);
+    final updating = ref.read(installedWorldProvider(key.$1))?.productions.any((held) => held.id == key.$2) ?? false;
+    state = Installing(Downloading(0, production.pin?.byteLength ?? 0), updating: updating);
     try {
       final installer = await ref.read(worldInstallerProvider.future);
       await installer.installProduction(
@@ -319,7 +324,7 @@ class ProductionInstallController extends Notifier<InstallState> {
         production,
         cancel: cancel,
         onStep: (step) {
-          if (!cancel.isCancelled) state = Installing(step, updating: true);
+          if (!cancel.isCancelled) state = Installing(step, updating: updating);
         },
         beforeSwap: _released,
       );

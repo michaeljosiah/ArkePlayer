@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/comics/presentation/comic_reader_screen.dart';
+import '../../features/films/presentation/trailer_screen.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/library/presentation/library_screen.dart';
 import '../../features/players/presentation/music_player_screen.dart';
@@ -94,6 +95,14 @@ GoRouter buildRouter({String initialLocation = Routes.home}) {
         builder: (context, state) => AdultGate(
           worldId: state.pathParameters['worldId'],
           child: StoryPlayerScreen(worldId: state.pathParameters['worldId']!, productionId: state.pathParameters['productionId']!),
+        ),
+      ),
+      GoRoute(
+        path: '/trailer/:worldId/:productionId',
+        parentNavigatorKey: root,
+        builder: (context, state) => AdultGate(
+          worldId: state.pathParameters['worldId'],
+          child: TrailerScreen(worldId: state.pathParameters['worldId']!, filmId: state.pathParameters['productionId']!),
         ),
       ),
       GoRoute(
