@@ -394,6 +394,34 @@ Approved by the owner the same day, with calls 55–58; the Studio's half is Stu
   chapter, so it is a new guide version. `GuideEntryScreen` (`features/worlds/presentation/guide_screens.dart`)
   draws the description and one gate in place of `GuideProse`'s per-section gates.
 
+## A film, and a series (P30)
+
+The owner, 9 December 2026: "Yes, design it", after Episode 1 of Na Love or Juju was published as an
+interactive movie of one scene, the only way the Player had to carry a film. For approval, with calls 59–62.
+
+| Frame | What it shows |
+| --- | --- |
+| P30a | Its world: the series beside the book |
+| P30b | Its page: the cover, and one press |
+| P30c | On the phone, further down |
+| P30d | Later on: watched, in hand, new, and still to come |
+| P30e | Playing, held upright: its chapters in the bar |
+| P30f | Turned: the titles, and a way past them |
+| P30g | Turned: a tap |
+| P30h | Chapters, over the film |
+| P30i | The end: the next one plays |
+| P30j | The end, with none to come yet |
+| P30k | A tablet: the cover at the left |
+
+- **What is real:** Episode 1's cover (without its "Episode One"), stills, chapter times and 577 MB. Episodes 2
+  to 4 and the date are samples, on the book's own pictures. The caption is a line of Episode 1's, but the
+  episode carries no captions yet.
+- **Today:** a title's package is fetched with its world and the film ends on the story player's End card.
+- **Building it:** schema 8, one film document to a package, beside schemas 6 and 7; the list gains a title's
+  episodes. `film_screen.dart` plays only added files and wants chapters, the titles' span and an end. Turned, it
+  spreads the upright row across the foot, and P3b's row is what was approved. It stands on the overlay's
+  near-black, which shows a letterboxed film's own bars as a box, so it wants black.
+
 ## Calls for the owner
 
 1. **When a share ends, its downloads go too.** Drawn so (P2g). The alternative — keeping
@@ -523,6 +551,15 @@ Approved by the owner the same day, with calls 55–58; the Studio's half is Stu
 57. **Reveal stays** (P29b, approved), so a reader can open the rest early. Without it, only the end
    opens it.
 58. **A place follows a character** (P29d, approved): a description, then its sections after the story.
+
+59. **A series is one title, its episodes inside it** (P30a, for approval). The alternative is a poster for
+   each episode, which buries the book.
+60. **A film is fetched only when asked, and alone** (P30b, for approval). Today it comes with its world, so
+   Start on Na Love or Juju is 1.7 GB.
+61. **The next episode plays by itself after ten seconds** (P30i, for approval), as the owner said of stories
+   on 28 October. The alternative waits for a press.
+62. **Watching counts as reading** (P30j, for approval): an episode watched finds its people and places, and
+   hands you to the book where it stops. Without it, the film and the book know nothing of each other.
 
 ## What this rests on
 

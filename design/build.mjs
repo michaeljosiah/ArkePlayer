@@ -477,6 +477,31 @@ const TURNS = [
     ],
     next: `Try next: “a character with no description yet” · “a story still coming out” · “a character in two titles”`,
   },
+  {
+    id: 'p30', date: '9 December 2026', status: 'For approval', name: 'A film, and a series — a page of its own, and the next episode',
+    lead: `The owner, 9 December 2026: “Yes, design it”, after the first episode of Na Love or Juju went out. The Player has never had a film from a world: P3 plays one you added yourself. So Episode 1 went out as an interactive movie of one scene, and it shows. Its page says <code>Interactive movie · 1 scene</code>, it ends on <code>Start again</code>, and pressing Start on the world fetches its 577 MB with everything else. The owner has also said the film is a series, about half an hour an episode. This turn gives it a page, its episodes and a proper ending. Everything drawn is Episode 1 as published: cover, stills, times and size. Episodes 2 to 4 are samples, and so is the caption in ${F('P30g')}, because Episode 1 carries none yet. Calls 59–62.`,
+    rules: [
+      ['One title, its episodes inside', `A series is one poster in its world, beside the book: <code>Series · 1 episode</code>, with the film’s mark (${F('P30a')}, P28). A new episode joins it and never takes a poster of its own (call 59).`],
+      ['Its page', `The Tall cover, edge to edge, melting into the page (${F('P30b')}). It is lettered, so the name is not set again (call 38). Under it, one line: what it is, how many, its age. Then one press and Notify. With no Tall cover, the Wide one and the name, as ${F('P22h')}.`],
+      ['The press', `<code>Get · 577 MB</code>, then <code>Play</code>, then <code>Continue · 12 m left</code> (${F('P30c')}). An episode watched, it is the next one’s. While it arrives, progress takes its place (P9d). An 18+ world asks here, once (P22e).`],
+      ['Only when asked', `Get fetches that episode alone: not the world, and not the episodes after it. A world’s Start no longer brings its films, and a film never arrives by itself, on Wi-Fi or off (call 60).`],
+      ['Trailer', `Beside Get, until the first episode is on the phone, when the series has one (${F('P30b')}). It plays as a teaser does (P23b), before anything is downloaded.`],
+      ['Episodes', `A row each: a Wide still, <code>144 × 81</code>, its name and length (${F('P30d')}). It ends in what a press would do: get it, play it, or a tick once watched. The one in hand shows its line and the time left. One to come shows only once it has a date, dashed.`],
+      ['People', `Who is in it, under the episodes, each opening their page (P11). One still waiting for a chapter is not shown.`],
+      ['The player', `P3a and P3b, on black, so the bars in a film’s own picture disappear into the screen. Its chapters are breaks in the bar, the one playing is named at the top, and the list opens them all (${F('P30e')}, ${F('P30g')}).`],
+      ['Chapters', `Turned, stills along the foot of the film, the one playing marked with its line (${F('P30h')}). Upright, the same as rows in a sheet (P5b). A press goes there.`],
+      ['Skip titles', `At the foot while the titles run, then gone (${F('P30f')}). It comes without a tap and needs no controls.`],
+      ['Captions', `As P3e, when the film carries them. When it carries none, there is no button.`],
+      ['The end', `The next episode’s still fills the screen and its press fills: after ten seconds it plays (${F('P30i')}, call 61). Not on the phone, the press is Get and nothing counts. <code>Not now</code> goes to the page.`],
+      ['Caught up', `With none to come yet: Notify, then Keep going, the world’s own book from the chapter where the series stops, then People (${F('P30j')}). Episode 1 ends where Chapter 3 does, so it offers <code>4 · My Friend Ade</code>.`],
+      ['Watching counts', `An episode names the chapter it reaches. Watched to its end, it counts as reading that far, so its people and places are found (P23, call 62). The book’s own place does not move.`],
+      ['A film', `One that is not a series is the same page: <code>Film · 1 h 32 m</code>, and its Chapters where Episodes would be.`],
+      ['A tablet', `Sideways, the cover keeps to the left, as a world does (${F('P30k')}, ${F('P26h')}). Upright and on a Fold, the phone’s page, its cover no wider than <code>460</code>.`],
+      ['How it arrives', `One package to an episode, a kind of its own, listed under its series: the film, its length, its chapters, its titles’ start and end, its captions, and the chapter it reaches. The Studio writes it from the Cut. A Player that cannot read it shows Update app (P20h). Episode 1 moves to it and leaves Interactive movies.`],
+      ['Words', `Labels only: Get, Play, Continue, Trailer, Episodes, People, Chapters, Skip titles, Not now, Caught up, Keep going. Titles and chapter names are the author’s.`],
+    ],
+    next: `Try next: “play it while it downloads” · “Home, the day an episode comes out” · “a season” · “cast to a TV”`,
+  },
 ];
 
 // ---- assemble ---------------------------------------------------------------------------------
