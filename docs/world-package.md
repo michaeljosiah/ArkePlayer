@@ -305,6 +305,44 @@ as one column. Pinch and double-tap zoom. The page a person is on is kept with t
 under `LibraryStore.keepStory`, as `{"comicPage": n}`, so the production's page offers `Continue ·
 Page n` and goes with its world.
 
+## A film, or an episode of a series (SPEC-058 R-104 – R-108, P30)
+
+The Studio's export of a film (`scripts/export-arke-player.mts <copy> --film <spec.json>`) makes a
+production package of **schema 8**, `"alone": true`, holding one production that names its `film`
+document in the inventory (`application/vnd.arke.film+json`), its Wide picture, and its Tall cover
+as `tall`. A Player from before schema 8 refuses it as made with a newer Arke. The document
+(`arke-film`, version 1, `arke_world` `film.dart`) holds the one MP4 and its length, its chapters with a
+still each, where its titles run, its captions (WebVTT), the series it is an episode of and its
+number, how far into one of the world's books it goes, and who is in it by their ids in the world's
+guide. The reader is held to the Studio's by the shared fixtures in
+`packages/arke_world/test/fixtures/film`, which ArkeStudio's `packages/contracts/scripts/film-fixtures.ts`
+writes.
+
+**Listing it**: run `dart run arke_world:pin_world <film.zip> <https url> --production`. It prints the
+production's `id`, its `film` (the pin with `version`) and, for an episode, its `series` (id and number).
+Set them on a listed production of its own, **never as `package`**. The world names the series once:
+
+```json
+"series": [ { "id": "na-love-or-juju-series", "title": "Na Love or Juju",
+              "pins": { "tall": { "url": "…", "byteLength": 1, "sha256": "…" } },
+              "trailer": { "url": "…", "byteLength": 1, "sha256": "…" },
+              "next": { "number": 2, "date": "2027-01-23" } } ],
+"productions": [ { "id": "na-love-or-juju-episode-1", "title": "Na Love or Juju: Episode 1", "kind": "Film · 28 m",
+                   "film": { "…": "…", "version": 1 }, "series": { "id": "na-love-or-juju-series", "number": 1 } } ]
+```
+
+`parseCatalogue` gathers a series' episodes into one title, so a world's shelves show one poster (call
+59). `pins`, `trailer` and `next` are each optional; `next` shows until its date has passed. A Player
+from before films ignores `film`, `series` and the world's `series`, and shows the production as listed:
+keep a `story` beside `film` and it still plays there as an interactive movie of one scene.
+
+**Installing it**: never with its world, never on its own (call 60): only Get, through
+`installProduction`. Got before its world, it makes a world with no edition
+(`LibraryWorld.withoutEdition`), whose page still offers Start. It plays as a library item,
+`<world>.<production>.film`, so it keeps a place and shows in Continue. Watched to its end it keeps
+`{"watched": true}` under `LibraryStore.keepStory`, and reveals its book's guide through the chapter it
+reaches.
+
 ## The Undersong
 
 **Current: revised Chapters 1–2, 29 October 2026** (list serial 38). The revised manuscript begins with Chapter 1, *Neap*, in edition `2026-10-29-2`: `the-undersong-player-2026-10-29-2.zip`, 26,508,341 bytes, SHA-256 `6a5ccfb24e844867358254ac2385adf1484448deec57bae1e0c83888b3cb5a0f`, on release `undersong-2026-10-29-revised-chapter-1-portraits`. Its 14 m 31 s narration has 23 reviewed Wide/Tall pairs, including the opening. Chapter 2, *Slack water*, follows as part 1: `the-undersong-part-2026-10-29.zip`, 38,246,282 bytes, SHA-256 `f98c11ecbafcb65537bc9b095c7081c7d64c26410ffa2a94c366606091f21db3`, on release `undersong-2026-10-29-revised-chapter-2`. Its 20 m 24 s narration has 35 reviewed views, including the opening, with nine Tall variants; other moments display their full landscape frame in portrait playback. Three injury views were generated locally; other images used ChatGPT with world references. The Studio exporter and Player reader accepted both packages; anonymous downloads matched their pins and every asset. Chapter 2's captions match the complete native text, and all picture holds are under 69 seconds. Sentence anchors remain estimates. Earlier packages remain immutable; parts from the earlier manuscript do not follow this edition. The Guide, other worlds and The Red Quiet feature are unchanged. Neither story release is Latest.
