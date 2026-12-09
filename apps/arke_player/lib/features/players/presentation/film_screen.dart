@@ -54,6 +54,12 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   static const _credits = Duration(seconds: 20);
 
   late final StoryReel _reel = ref.read(storyReelProvider)();
+
+  /// Held from the start: leaving keeps the place and what was watched, when `ref` can no longer be
+  /// asked. Asked then, it threw, and the film's place and its player went unkept and unclosed.
+  late final _keeper = ref.read(placeKeeperProvider);
+  late final _watchedIt = ref.read(filmWatchedProvider);
+
   List<Caption> _captions = const [];
   bool _ready = false;
   bool _failed = false;
@@ -75,6 +81,8 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   @override
   void initState() {
     super.initState();
+    _keeper;
+    _watchedIt;
     _reel.changes.addListener(_onTick);
     if (ref.read(filmHandOnProvider).take()) {
       _fullScreen = true;
@@ -145,7 +153,7 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
 
   void _watched(({FilmTitle title, FilmEpisode episode}) film) {
     final held = film.episode.held;
-    if (held != null) unawaited(ref.read(filmWatchedProvider)(film.title.worldId, held).catchError((Object _) {}));
+    if (held != null) unawaited(_watchedIt(film.title.worldId, held).catchError((Object _) {}));
   }
 
   void _keep({bool finished = false}) {
@@ -153,7 +161,7 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
     _lastKept = DateTime.now();
     final total = _length.inMilliseconds;
     unawaited(
-      ref.read(placeKeeperProvider)(
+      _keeper(
         widget.item.id,
         Place(position: _position, progress: total == 0 ? 0 : (_position.inMilliseconds / total).clamp(0, 1), updatedAt: DateTime.now().toUtc()),
         finished: finished,

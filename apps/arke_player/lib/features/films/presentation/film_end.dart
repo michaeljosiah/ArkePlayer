@@ -62,15 +62,17 @@ class _Next extends ConsumerStatefulWidget {
 
 class _NextState extends ConsumerState<_Next> with SingleTickerProviderStateMixin {
   static const _wait = Duration(seconds: 10);
-  late final AnimationController _count = AnimationController(vsync: this, duration: _wait)
-    ..addStatusListener((status) {
-      if (status == AnimationStatus.completed) _play();
-    });
+  late final AnimationController _count;
   bool _played = false;
 
   @override
   void initState() {
     super.initState();
+    // Made here, whether or not it counts: made late, it would be made as this goes.
+    _count = AnimationController(vsync: this, duration: _wait)
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _play();
+      });
     if (widget.episode.here) _count.forward();
   }
 

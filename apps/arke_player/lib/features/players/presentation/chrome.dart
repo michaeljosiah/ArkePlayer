@@ -314,6 +314,8 @@ Future<T?> showPlayerSheet<T>(BuildContext context, {required String title, Stri
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
+  // It draws its own grip, on the glass; the theme's would float above it.
+  showDragHandle: false,
   constraints: const BoxConstraints(maxWidth: 560),
   backgroundColor: Colors.transparent,
   elevation: 0,

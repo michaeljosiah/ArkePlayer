@@ -114,6 +114,14 @@ class FilmTitle {
     return episodes.skip(after).firstOrNull ?? episodes.where((episode) => !episode.watched).firstOrNull ?? episodes.lastOrNull;
   }
 
+  /// Its newest episode came out in the last fortnight and has not been got or watched (P15a's `New`).
+  bool fresh(DateTime now) {
+    final newest = episodes.lastOrNull;
+    final edition = newest?.pin?.edition;
+    final out = edition == null || edition.length < 10 ? null : parseDay(edition.substring(0, 10));
+    return newest != null && !newest.here && !newest.watched && out != null && now.difference(out) < const Duration(days: 14);
+  }
+
   /// The episode after one of them, when there is one out.
   FilmEpisode? after(String productionId) => episodes.skipWhile((episode) => episode.productionId != productionId).skip(1).firstOrNull;
 }

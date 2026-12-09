@@ -13,6 +13,7 @@ import '../../films/application/films.dart';
 import '../../players/application/music.dart';
 import '../../production/domain/production_kind.dart';
 import '../../stories/application/stories.dart';
+import '../application/discover.dart';
 import '../application/found.dart';
 import '../application/guides.dart';
 import '../application/worlds.dart';
@@ -585,6 +586,7 @@ class _StoryHere extends ConsumerWidget {
           (entry.listed == null || listed == null ? null : ref.pictureOf(listed, entry.listed)) ?? libraryPicture(store, film?.picture ?? world.keyArt),
           tall: ref.tallOf(entry.listed) ?? libraryPicture(store, film?.film?.tall),
           tag: newer ? 'Update app' : null,
+          fresh: entry.fresh(ref.watch(clockProvider)()),
           onOpen: newer ? null : () => context.push(Routes.production(location, entry.id)),
         );
       }

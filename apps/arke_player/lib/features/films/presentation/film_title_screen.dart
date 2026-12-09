@@ -182,7 +182,7 @@ class _Hero extends ConsumerWidget {
           final height = tall == null
               ? width * 9 / 16 + 60
               : pane
-              ? (MediaQuery.sizeOf(context).height - 160).clamp(320.0, width * 1.5)
+              ? (MediaQuery.sizeOf(context).height - 168).clamp(320.0, width * 1.5)
               : width * 556 / 390;
           return Stack(
             children: [
@@ -198,14 +198,10 @@ class _Hero extends ConsumerWidget {
                           right: 0,
                           top: 0,
                           height: height,
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (bounds) => LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: tall == null ? const [0.5, 1] : const [0.88, 0.99],
-                              colors: const [Colors.black, Colors.transparent],
-                            ).createShader(bounds),
+                          child: _Melted(
+                            foot: tall == null ? const [0.5, 1] : const [0.88, 0.99],
+                            // Over its own blur, its sides melt too.
+                            sides: box.maxWidth > width,
                             child: Image(
                               image: cover,
                               fit: BoxFit.cover,
@@ -225,6 +221,37 @@ class _Hero extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// A cover melting into the page at its foot and, over its own blur, at its sides.
+class _Melted extends StatelessWidget {
+  const _Melted({required this.foot, required this.sides, required this.child});
+
+  /// Where the foot begins to go, and where it has gone.
+  final List<double> foot;
+  final bool sides;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final melted = ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: foot,
+        colors: const [Colors.black, Colors.transparent],
+      ).createShader(bounds),
+      child: SizedBox.expand(child: child),
+    );
+    if (!sides) return melted;
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) =>
+          const LinearGradient(stops: [0, 0.14, 0.86, 1], colors: [Colors.transparent, Colors.black, Colors.black, Colors.transparent]).createShader(bounds),
+      child: melted,
     );
   }
 }
@@ -279,28 +306,26 @@ class FilmPress extends ConsumerWidget {
       press = null;
     }
     final newer = episode != null && episode.newer ? episode.pin : null;
+    final trailer = film.trailer == null || film.episodes.any((episode) => episode.here)
+        ? null
+        : ShelfPress(icon: Icons.movie_outlined, label: 'Trailer', fg: _fg, bg: _bg, onPressed: () => context.push(Routes.trailer(film.worldId, film.id)));
+    final bell = NotifyBell(worldId: film.worldId);
+    // In large type three will not sit side by side: the press has a row to itself.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Row(
-            children: [
-              if (press != null) Expanded(child: press) else const Spacer(),
-              if (film.trailer != null && !film.episodes.any((episode) => episode.here)) ...[
-                const SizedBox(width: 8),
-                ShelfPress(
-                  icon: Icons.movie_outlined,
-                  label: 'Trailer',
-                  fg: _fg,
-                  bg: _bg,
-                  onPressed: () => context.push(Routes.trailer(film.worldId, film.id)),
-                ),
-              ],
-              const SizedBox(width: 8),
-              NotifyBell(worldId: film.worldId),
+        const SizedBox(height: 12),
+        if (large && press != null) ...[press, const SizedBox(height: 8)],
+        Row(
+          children: [
+            if (!large && press != null) Expanded(child: press) else if (!large || trailer == null) const Spacer(),
+            if (trailer != null) ...[
+              if (large) Expanded(child: trailer) else ...[const SizedBox(width: 8), trailer],
             ],
-          ),
+            const SizedBox(width: 8),
+            bell,
+          ],
         ),
         if (newer != null)
           HeroSecondPress(
