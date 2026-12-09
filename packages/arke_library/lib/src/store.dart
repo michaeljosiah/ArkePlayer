@@ -286,14 +286,13 @@ class LibraryStore {
     final package = production?.package;
     if (world == null || production == null || package == null) return;
     if (world.withoutEdition && world.productions.length == 1) {
-      final saves = {
-        for (final MapEntry(:key, :value) in _stories.entries)
-          if (key.startsWith('$worldId/')) key: value,
-      };
-      await removeWorld(worldId);
+      // Its saves and what it revealed are the person's, and stay as they do when its world does.
       await _serial(() async {
-        _stories = Map.unmodifiable({..._stories, ...saves});
+        _cache = List.unmodifiable(_cache.where((item) => item.worldId != worldId));
+        _worldCache = List.unmodifiable(_worldCache.where((world) => world.id != worldId));
         await _write();
+        final folder = worldDirectory(worldId);
+        if (await folder.exists()) await folder.delete(recursive: true);
       });
       return;
     }

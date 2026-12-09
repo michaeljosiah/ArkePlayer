@@ -79,7 +79,8 @@ class FilmEpisodeRow extends StatelessWidget {
     final tablet = MediaQuery.sizeOf(context).width >= WindowBands.wide;
     final still = tablet ? const Size(208, 117) : const Size(144, 81);
     final watched = episode != null && episode.watched && !episode.begun;
-    final newerApp = episode?.listed?.needsNewerApp ?? false;
+    // One here plays as it is, whatever the list now names.
+    final newerApp = episode != null && !episode.here && (episode.listed?.needsNewerApp ?? false);
     final line = switch (state) {
       final Installing installing => installing.line,
       _ => soon ?? (newerApp ? 'Update app' : episode?.line),

@@ -1,5 +1,6 @@
 // P30: a film or a series from a world — its one title, its page and its press, the player's chapters
 // and titles, and where an episode ends.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:arke_library/arke_library.dart';
@@ -7,12 +8,16 @@ import 'package:arke_player/app/router/routes.dart';
 import 'package:arke_player/features/films/application/films.dart';
 import 'package:arke_player/features/films/presentation/film_widgets.dart';
 import 'package:arke_player/features/parts/application/notices.dart';
+import 'package:arke_player/features/players/application/players.dart';
+import 'package:arke_player/features/players/presentation/film_screen.dart';
 import 'package:arke_player/features/worlds/application/worlds.dart';
 import 'package:arke_player/features/worlds/presentation/row_widgets.dart';
 import 'package:arke_player/features/worlds/presentation/world_shelf.dart';
 import 'package:arke_publication/arke_publication.dart';
 import 'package:arke_world/arke_world.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'film_fixture.dart';
@@ -386,7 +391,81 @@ void main() {
     });
   });
 
+  group('when the phone’s player gives out', () {
+    testWidgets('a film that stops part way keeps the place it had', (tester) async {
+      final heard = await pumpFilm(tester, _player, episodes: const [TestEpisode(1, here: true, at: Duration(minutes: 7))]);
+      await _settle(tester);
+      heard.places.clear();
+      heard.reel.fail();
+      await tester.pump();
+      expect(find.text('Can’t open this file'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(heard.places, isEmpty);
+    });
+
+    testWidgets('left while it opens, its player is closed once it has', (tester) async {
+      final opening = Completer<void>();
+      final heard = await pumpFilm(tester, _player, episodes: const [TestEpisode(1, here: true)], reel: PictureFilm()..opening = opening);
+      await tester.pumpWidget(const SizedBox());
+      expect(heard.reel.disposed, isFalse);
+      opening.complete();
+      await tester.pump();
+      expect(heard.reel.disposed, isTrue);
+      expect(heard.reel.playing, isFalse);
+    });
+
+    testWidgets('a newer package of it waits until it is left', (tester) async {
+      await pumpFilm(tester, _player, episodes: const [TestEpisode(1, here: true)]);
+      await _settle(tester);
+      final films = ProviderScope.containerOf(tester.element(find.byType(FilmScreen))).read(filmsOnScreenProvider);
+      var gone = false;
+      unawaited(films.gone((item) => item.id == filmItemId(episode1)).then((_) => gone = true));
+      await films.gone((item) => item.id == 'another');
+      await tester.pump();
+      expect(gone, isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(gone, isTrue);
+    });
+  });
+
+  testWidgets('one here plays, though the list has moved on to a version only a newer app plays', (tester) async {
+    await pumpFilm(tester, _world, episodes: const [TestEpisode(1, here: true, version: 2)]);
+    await _settle(tester);
+    expect(find.text('Update app'), findsNothing);
+    await pumpFilm(tester, _page, episodes: const [TestEpisode(1, here: true, version: 2)]);
+    await _settle(tester);
+    expect(find.text('Update app'), findsNothing);
+    expect(find.byIcon(Icons.play_arrow_rounded), findsWidgets);
+  });
+
   group('the end (P30i, P30j)', () {
+    const both = [TestEpisode(1, here: true, at: Duration(minutes: 20)), TestEpisode(2, here: true, minutes: 29, picture: 'juju-w-tunde.jpg')];
+
+    testWidgets('the ten seconds are ten with the phone’s animations off', (tester) async {
+      debugSemanticsDisableAnimations = true;
+      final heard = await pumpFilm(tester, _player, episodes: both);
+      await _settle(tester);
+      heard.reel.end();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 9));
+      debugSemanticsDisableAnimations = null;
+      expect(find.text('Not now'), findsOneWidget);
+      expect(heard.reel.opened, isNot(contains('juju-w-tunde.jpg')));
+    });
+
+    testWidgets('Not now at the last moment is not now', (tester) async {
+      final heard = await pumpFilm(tester, _player, episodes: both);
+      await _settle(tester);
+      heard.reel.end();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 9900));
+      await tester.tap(find.text('Not now'));
+      await tester.pump(const Duration(seconds: 3));
+      await _settle(tester);
+      expect(heard.reel.opened, isNot(contains('juju-w-tunde.jpg')));
+    });
+
     testWidgets('the next episode plays by itself after ten seconds', (tester) async {
       final heard = await pumpFilm(
         tester,

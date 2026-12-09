@@ -489,15 +489,15 @@ class _StoryListed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // A graphic novel opens its own page, with Get (P21 call 35), and so does a film or a series (P30
     // rule 2).
+    bool isHere(CatalogueProduction production) => held != null && [production, ...production.episodes].any((one) => installedProduction(one, held!) != null);
     VoidCallback? opened(CatalogueProduction production, String? tag) {
-      final here = held != null && installedProduction(production, held!) != null;
-      final page = here || (production.comic != null && production.alone != null) || production.isFilm;
+      final page = isHere(production) || (production.comic != null && production.alone != null) || production.isFilm;
       return tag == null && production.id != null && page ? () => context.push(Routes.production(location, production.id!)) : null;
     }
 
     Widget tile(CatalogueProduction production, double width, _Shape shape, ProductionKind mark) {
       // A story this Player cannot play is shown, and never fetched (R-82), whichever row it is in.
-      final tag = production.needsNewerApp ? 'Update app' : null;
+      final tag = production.needsNewerApp && !isHere(production) ? 'Update app' : null;
       final picture = ref.pictureOf(world, production);
       return switch (shape) {
         _Shape.poster => PosterTile(
@@ -585,7 +585,8 @@ class _StoryHere extends ConsumerWidget {
             _Shape.wide => ProductionTile(title: title, kind: kind, picture: picture, width: width, tag: tag, fresh: fresh, mark: mark, onOpen: onOpen),
           };
       if (entry is FilmTitle) {
-        final newer = entry.listed?.needsNewerApp ?? false;
+        // One here plays as it is, whatever the list now names.
+        final newer = (entry.listed?.needsNewerApp ?? false) && !entry.episodes.any((episode) => episode.here);
         // Its own covers, the list's, else what its first episode came with.
         final film = entry.episodes.map((episode) => episode.held).nonNulls.firstOrNull;
         return drawn(

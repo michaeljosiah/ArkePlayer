@@ -59,6 +59,8 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   /// asked. Asked then, it threw, and the film's place and its player went unkept and unclosed.
   late final _keeper = ref.read(placeKeeperProvider);
   late final _watchedIt = ref.read(filmWatchedProvider);
+  late final _onScreen = ref.read(filmsOnScreenProvider);
+  late final Future<void> _opening;
 
   List<Caption> _captions = const [];
   bool _ready = false;
@@ -83,24 +85,27 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
     super.initState();
     _keeper;
     _watchedIt;
+    _onScreen.show(this, widget.item);
     _reel.changes.addListener(_onTick);
     if (ref.read(filmHandOnProvider).take()) {
       _fullScreen = true;
       unawaited(_fillScreen());
     }
-    unawaited(_open());
+    unawaited(_opening = _open());
   }
 
   Future<void> _open() async {
     try {
       if (widget.item.captions case final captions?) _captions = await _loadCaptions(widget.store.resolve(captions));
+      if (!mounted) return;
       await _reel.open(widget.store.resolve(widget.item.file));
+      if (!mounted) return;
       final from = widget.startAt ?? (widget.item.finished ? null : widget.item.place?.position);
       if (from != null) await _reel.seek(from);
       if (!mounted) return;
       await _reel.play();
-      _keepAwake(true);
       if (!mounted) return;
+      _keepAwake(true);
       setState(() => _ready = true);
       _scheduleRest();
     } on Object {
@@ -128,6 +133,13 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
 
   void _onTick() {
     if (!_ready || !mounted || _ended) return;
+    if (_reel.length <= Duration.zero) {
+      // It stopped being a film: the phone took its decoder for another, or could not go on with it.
+      _ready = false;
+      _keepAwake(false);
+      setState(() => _failed = true);
+      return;
+    }
     if (_length > Duration.zero && _position >= _length - const Duration(milliseconds: 500) && !_reel.playing) {
       _end();
     } else if (DateTime.now().difference(_lastKept) > const Duration(seconds: 5)) {
@@ -139,7 +151,8 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   /// At the end: a trailer closes, a file waits where it is, and a world's film is watched.
   void _end() {
     _keep(finished: true);
-    _keepAwake(false);
+    // Awake still while the next one waits to play: the screen would go dark before it did.
+    _keepAwake(!_trailer && (_film?.title.after(_film!.episode.productionId)?.here ?? false));
     if (_trailer) {
       if (Navigator.of(context).canPop()) Navigator.of(context).pop();
       return;
@@ -157,7 +170,8 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   }
 
   void _keep({bool finished = false}) {
-    if (!_ready || _trailer) return;
+    // A player that has failed says it is at the start of nothing: the place kept stays as it was.
+    if (!_ready || _trailer || _reel.length <= Duration.zero) return;
     _lastKept = DateTime.now();
     final total = _length.inMilliseconds;
     unawaited(
@@ -214,10 +228,9 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   /// The next episode, as this one was: full screen if it was.
   void _playNext(FilmEpisode next) {
     if (!mounted || next.item == null) return;
-    if (_fullScreen) {
-      ref.read(filmHandOnProvider).keepFullScreen();
-      _handingOn = true;
-    }
+    // This page goes only once the next is drawn over it, so what the next has set is not undone.
+    _handingOn = true;
+    if (_fullScreen) ref.read(filmHandOnProvider).keepFullScreen();
     context.pushReplacement(Routes.open(next.item!.id));
   }
 
@@ -225,14 +238,16 @@ class _FilmScreenState extends ConsumerState<FilmScreen> {
   void dispose() {
     _rest?.cancel();
     _reel.changes.removeListener(_onTick);
-    if (_ready && !_ended) {
+    if (_ready && !_ended && _reel.length > Duration.zero) {
       // Left in its credits, it was watched; a short clip has none to speak of.
       final watched = _length > const Duration(minutes: 5) && _position >= _length - _credits;
       _keep(finished: watched);
       if (_film case final film? when watched) _watched(film);
     }
-    unawaited(_reel.dispose());
-    _keepAwake(false);
+    // Left while it opens, the player it is making is still its own to close.
+    unawaited(_opening.whenComplete(_reel.dispose));
+    if (!_handingOn) _keepAwake(false);
+    _onScreen.leave(this);
     if (_fullScreen && !_handingOn) unawaited(_restoreSystem());
     super.dispose();
   }

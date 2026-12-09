@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,9 @@ class _Server {
   final files = <String, List<int>>{};
   final asked = <String>[];
 
+  /// Holds a file's download until it is completed.
+  final held = <String, Completer<void>>{};
+
   Uri url(String path) => Uri.parse('http://127.0.0.1:${_server.port}/$path');
 
   static Future<_Server> start() async {
@@ -27,6 +31,7 @@ class _Server {
     server._server.listen((request) async {
       final path = request.uri.path.substring(1);
       server.asked.add(path);
+      if (server.held[path] case final hold?) await hold.future;
       final body = server.files[path];
       final response = request.response;
       if (body == null) {
@@ -86,8 +91,8 @@ void main() {
 
   /// Saltlight's first episode as the Studio writes it: the shared fixtures, over a real MP4. With
   /// [document], another film document.
-  Future<CatalogueFilm> film(String label, {String document = 'episode.json', int cover = 1, List<int>? video}) async {
-    final manifest = jsonDecode(File('$_fixtures/world-film.json').readAsStringSync()) as Map<String, Object?>;
+  Future<CatalogueFilm> film(String label, {String document = 'episode.json', int cover = 1, List<int>? video, String id = 'saltlight-1'}) async {
+    final manifest = jsonDecode(File('$_fixtures/world-film.json').readAsStringSync().replaceFirst('"saltlight-1"', '"$id"')) as Map<String, Object?>;
     final inventory = jsonDecode(File('$_fixtures/assets.json').readAsStringSync()) as Map<String, Object?>;
     final text = File('$_fixtures/$document').readAsStringSync();
     final named = <String, Object?>{
@@ -133,8 +138,13 @@ void main() {
     );
   }
 
-  CatalogueProduction episode(CatalogueFilm pin) =>
-      CatalogueProduction(title: 'Saltlight: Episode 1', kind: 'Film · 28 m', id: 'saltlight-1', film: pin, episode: (series: 'saltlight', number: 1));
+  CatalogueProduction episode(CatalogueFilm pin, {int number = 1}) => CatalogueProduction(
+    title: 'Saltlight: Episode $number',
+    kind: 'Film · 28 m',
+    id: 'saltlight-$number',
+    film: pin,
+    episode: (series: 'saltlight', number: number),
+  );
   CatalogueWorld listed(CataloguePackage edition, CatalogueFilm pin) => CatalogueWorld(
     id: 'the-undersong',
     name: 'The Undersong',
@@ -264,10 +274,119 @@ void main() {
     final world = listed(await edition('2026-10-22'), pin);
     await installer.installProduction(world, episode(pin));
     await store.keepStory('the-undersong', 'saltlight-1', {'watched': true});
+    await store.reveal('the-undersong', 'the-ledger-of-nights', 3);
     await store.removeProduction('the-undersong', 'saltlight-1');
     expect(store.worlds, isEmpty);
+    expect(store.revealed['the-undersong'], {'the-ledger-of-nights': 3}, reason: 'what is revealed stays revealed');
     expect(store.worldDirectory('the-undersong').existsSync(), isFalse);
     expect(store.stories['the-undersong/saltlight-1'], {'watched': true});
+  });
+
+  group('two on their way at once', () {
+    const book = 'the-undersong.the-ledger-of-nights.book';
+    Place place(int minutes) => Place(
+      position: Duration(minutes: minutes),
+      progress: 0.2,
+      updatedAt: DateTime.utc(2026, 12, 9),
+    );
+
+    /// Waits until the server has been asked for a file.
+    Future<void> asked(String path) async {
+      while (!server.asked.contains(path)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    void whole() {
+      expect(store.worlds.single.withoutEdition, isFalse);
+      expect(store.worlds.single.productions.map((production) => production.id), ['the-ledger-of-nights', 'saltlight-1']);
+      for (final item in store.items) {
+        expect(File(store.resolve(item.file)).existsSync(), isTrue, reason: item.id);
+      }
+      expect(store.items.map((item) => item.id), containsAll([book, held()!.film!.item]));
+    }
+
+    test('its world arrives first: the film joins it, and the book keeps its place', () async {
+      final pin = await film('2026-12-09');
+      final world = listed(await edition('2026-10-22'), pin);
+      final hold = server.held['film-2026-12-09.zip'] = Completer<void>();
+      final getting = installer.installProduction(world, episode(pin));
+      await asked('film-2026-12-09.zip');
+      await installer.install(world);
+      await store.keepPlace(book, place(9));
+      hold.complete();
+      await getting;
+      whole();
+      expect(store.items.singleWhere((item) => item.id == book).position, const Duration(minutes: 9));
+    });
+
+    test('the film arrives first: its world brings the rest, and the film keeps its place', () async {
+      final pin = await film('2026-12-09');
+      final world = listed(await edition('2026-10-22'), pin);
+      final hold = server.held['edition-2026-10-22.zip'] = Completer<void>();
+      final starting = installer.install(world);
+      await asked('edition-2026-10-22.zip');
+      await installer.installProduction(world, episode(pin));
+      await store.keepPlace(held()!.film!.item, place(5));
+      hold.complete();
+      await starting;
+      whole();
+      expect(store.items.singleWhere((item) => item.id == held()!.film!.item).position, const Duration(minutes: 5));
+    });
+
+    test('two episodes, with nothing of their world here: both stay', () async {
+      final (one, two) = (await film('one'), await film('two', id: 'saltlight-2'));
+      final world = listed(await edition('2026-10-22'), one);
+      await Future.wait([installer.installProduction(world, episode(one)), installer.installProduction(world, episode(two, number: 2))]);
+      expect(store.worlds.single.productions.map((production) => production.id), unorderedEquals(['saltlight-1', 'saltlight-2']));
+      expect(store.items.length, 2);
+      for (final item in store.items) {
+        expect(File(store.resolve(item.file)).existsSync(), isTrue, reason: item.id);
+      }
+    });
+
+    test('one removed while the next downloads stays removed, and the next is whole', () async {
+      final (one, two) = (await film('one'), await film('two', id: 'saltlight-2'));
+      final world = listed(await edition('2026-10-22'), one);
+      await installer.installProduction(world, episode(one));
+      final hold = server.held['film-two.zip'] = Completer<void>();
+      final getting = installer.installProduction(world, episode(two, number: 2));
+      await asked('film-two.zip');
+      await store.removeProduction('the-undersong', 'saltlight-1');
+      hold.complete();
+      await getting;
+      expect(store.worlds.single.productions.map((production) => production.id), ['saltlight-2']);
+      expect(File(store.resolve(store.items.single.file)).existsSync(), isTrue);
+    });
+
+    test('pressed twice, it is added once', () async {
+      final pin = await film('2026-12-09');
+      final world = listed(await edition('2026-10-22'), pin);
+      await Future.wait([installer.installProduction(world, episode(pin)), installer.installProduction(world, episode(pin))]);
+      expect(store.worlds.single.productions.map((production) => production.id), ['saltlight-1']);
+      expect(store.worlds.single.byteLength, lessThan(pin.byteLength * 2));
+    });
+  });
+
+  test('Start on a world here only for its film brings the world', () async {
+    final pin = await film('2026-12-09');
+    final world = listed(await edition('2026-10-22'), pin);
+    await installer.installProduction(world, episode(pin));
+    await installer.install(world);
+    expect(store.worlds.single.productions.map((production) => production.id), ['the-ledger-of-nights', 'saltlight-1']);
+  });
+
+  test('its world added from a file keeps the film and its place', () async {
+    final pin = await film('2026-12-09');
+    final world = listed(await edition('2026-10-22'), pin);
+    await installer.installProduction(world, episode(pin));
+    await store.keepPlace(held()!.film!.item, Place(position: const Duration(minutes: 5), progress: 0.2, updatedAt: DateTime.utc(2026, 12, 9)));
+    final zip = File('${dir.path}/edition-2026-10-22.zip');
+    await installer.commit(await installer.prepareFile(size: zip.lengthSync(), open: zip.openRead));
+    expect(store.worlds.single.productions.map((production) => production.id), ['the-ledger-of-nights', 'saltlight-1']);
+    final item = store.items.singleWhere((item) => item.id == held()!.film!.item);
+    expect(item.position, const Duration(minutes: 5));
+    expect(File(store.resolve(item.file)).existsSync(), isTrue);
   });
 
   group('a series in Arke’s list (R-106, P30 rule 1)', () {

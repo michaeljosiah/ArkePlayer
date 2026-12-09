@@ -69,7 +69,8 @@ class _NextState extends ConsumerState<_Next> with SingleTickerProviderStateMixi
   void initState() {
     super.initState();
     // Made here, whether or not it counts: made late, it would be made as this goes.
-    _count = AnimationController(vsync: this, duration: _wait)
+    // Ten seconds to say no, not an animation: it is no shorter with the phone's animations off.
+    _count = AnimationController(vsync: this, duration: _wait, animationBehavior: AnimationBehavior.preserve)
       ..addStatusListener((status) {
         if (status == AnimationStatus.completed) _play();
       });
@@ -84,9 +85,16 @@ class _NextState extends ConsumerState<_Next> with SingleTickerProviderStateMixi
   }
 
   void _play() {
-    if (_played || !mounted) return;
+    if (_played || !mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
     _played = true;
     widget.onPlay();
+  }
+
+  /// Not now: nothing plays while this goes.
+  void _close() {
+    _count.stop();
+    _played = true;
+    widget.onClose();
   }
 
   @override
@@ -111,7 +119,7 @@ class _NextState extends ConsumerState<_Next> with SingleTickerProviderStateMixi
       }
     });
     final notNow = FilledButton(
-      onPressed: widget.onClose,
+      onPressed: _close,
       style: FilledButton.styleFrom(
         minimumSize: const Size(132, ArkeSizes.widePress),
         backgroundColor: _fg.withValues(alpha: 0.16),
@@ -139,7 +147,7 @@ class _NextState extends ConsumerState<_Next> with SingleTickerProviderStateMixi
             alignment: Alignment.topLeft,
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: IconButton(onPressed: widget.onClose, tooltip: 'Close', color: _fg, icon: const Icon(Icons.keyboard_arrow_down, size: 28)),
+              child: IconButton(onPressed: _close, tooltip: 'Close', color: _fg, icon: const Icon(Icons.keyboard_arrow_down, size: 28)),
             ),
           ),
         ),

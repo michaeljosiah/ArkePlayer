@@ -115,6 +115,9 @@ class InstallCancel {
   }
 }
 
+/// A production checked on its own and not yet in the library: its files are in [content].
+typedef _Made = ({LibraryProduction production, List<LibraryItem> items, Directory content});
+
 class _DigestSink implements Sink<Digest> {
   Digest? value;
   @override
@@ -155,13 +158,61 @@ class WorldInstaller {
   /// Progress is reported at most this often while downloading or copying.
   static const _progressStep = 256 * 1024;
 
+  Future<void> _joining = Future.value();
+
+  /// What has been checked joins the library one at a time, and reads it as it then is. A download
+  /// takes minutes, and a film, its world and a part may all be on their way at once: one that wrote
+  /// from the library it saw before it began would undo whatever came meanwhile, places included.
+  Future<T> _join<T>(Future<T> Function() task) {
+    final result = _joining.then((_) => task());
+    _joining = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  LibraryWorld? _held(String id) => store.worlds.where((world) => world.id == id).firstOrNull;
+
+  /// Adds a checked world, in place of what is there of it, with the productions published on their own
+  /// that it does not hold (R-72): its films among them, which nothing else would bring back.
+  Future<LibraryWorld> _joinWorld(LibraryWorld world, List<LibraryItem> items, Directory content) => _join(() async {
+    final (next, carried) = await _carry(world, items, content);
+    await store.addWorld(next, carried, content);
+    return next;
+  });
+
+  /// Adds productions checked on their own to their world as it now is; with none of the world here, a
+  /// container of its own (R-107).
+  Future<LibraryWorld> _joinProductions(CatalogueWorld listed, List<_Made> made, Directory staging, InstallCancel control) => _join(() async {
+    control._check();
+    var world = store.worlds.where((existing) => listed.covers(existing.id)).firstOrNull;
+    if (world == null) {
+      // A film comes before its world; anything else was of a world removed while it downloaded.
+      if (listed.package != null && made.any((one) => one.production.film == null)) throw const InstallCancelled();
+      return _joinContainer(listed, made, staging);
+    }
+    for (final (:production, :items, :content) in made) {
+      final earlier = world!.productions.where((existing) => existing.id == production.id).firstOrNull;
+      // Pressed twice, or fetched by two checks: it is already here, whole.
+      if (earlier?.package?.fingerprint == production.package!.fingerprint &&
+          (earlier!.comic == null) == (production.comic == null) &&
+          (earlier.film == null) == (production.film == null)) {
+        continue;
+      }
+      world = world.copyWith(
+        productions: [for (final existing in world.productions) existing.id == production.id ? production : existing, if (earlier == null) production],
+        byteLength: world.byteLength - (earlier?.package?.byteLength ?? 0) + production.package!.byteLength,
+      );
+      await store.addProduction(world, production, items, content);
+    }
+    return world!;
+  });
+
   /// Installs a world from Available (P9): download, check, and add at once.
   Future<LibraryWorld> install(CatalogueWorld world, {void Function(InstallStep step)? onStep, InstallCancel? cancel}) async {
     final package = world.package;
     if (!world.installable) throw const NotAPackage();
-    for (final installed in store.worlds) {
-      if (installed.id == world.id) return installed;
-    }
+    // What came alone before its world (R-107) is not the world: this still brings it.
+    final here = _held(world.id);
+    if (here != null && !(here.withoutEdition && package != null)) return here;
     final control = cancel ?? InstallCancel();
     // The edition, every part since it and every production published on its own, a story this Player
     // plays among them: the world is installed when all of them are (R-50, R-72, R-83).
@@ -173,14 +224,20 @@ class WorldInstaller {
           for (final production in world.productions)
             if (production.alone != null) production,
         ];
-        return await _installStandaloneWorld(world, alone, staging, onStep, control);
+        return await _joinProductions(world, await _stageProductions(world.id, alone, staging, onStep, control), staging, control);
       }
       final zip = '${staging.path}${Platform.pathSeparator}package.zip';
       await _download(package, zip, onStep, control);
       control._check();
       final prepared = await _prepare(zip, staging, needed, onStep, control);
       if (prepared.manifest.id != world.id) throw const NotAPackage();
-      return await commit(await _withProductions(await _withParts(prepared, package.parts, onStep, control), world.productions, onStep, control));
+      final alone = [
+        for (final production in world.productions)
+          if (production.alone != null && (here == null || installedProduction(production, here) == null)) production,
+      ];
+      final whole = await _withProductions(await _withParts(prepared, package.parts, onStep, control), alone, onStep, control);
+      control._check();
+      return await _joinWorld(whole.world, whole.items, whole.content);
     } on FileSystemException catch (error) {
       throw await _full(error, needed);
     } finally {
@@ -188,48 +245,37 @@ class WorldInstaller {
     }
   }
 
-  /// A first standalone production creates a local world container, not a fabricated edition.
-  /// Every supported production is verified before this container becomes visible in the library.
-  Future<LibraryWorld> _installStandaloneWorld(
-    CatalogueWorld listed,
-    List<CatalogueProduction> productions,
-    Directory staging,
-    void Function(InstallStep step)? onStep,
-    InstallCancel control,
-  ) async {
-    final content = Directory('${staging.path}${Platform.pathSeparator}world');
-    final container = LibraryWorld(
+  /// A first standalone production creates a local world container, not a fabricated edition. Every one
+  /// of [made] is checked before this container becomes visible in the library.
+  Future<LibraryWorld> _joinContainer(CatalogueWorld listed, List<_Made> made, Directory staging) async {
+    final separator = Platform.pathSeparator;
+    final content = Directory('${staging.path}${separator}world');
+    for (final (:production, items: _, content: checked) in made) {
+      final to = Directory('${content.path}${separator}_productions$separator${production.id}');
+      await to.parent.create(recursive: true);
+      await checked.rename(to.path);
+    }
+    // Keep a checked cover independently of a production's folder, which a later update replaces.
+    final picture = made.map((one) => one.production.picture).whereType<String>().firstOrNull;
+    String? keyArt;
+    var coverBytes = 0;
+    if (picture != null) {
+      final relative = picture.substring('worlds/${listed.id}/'.length);
+      final cover = await File('${content.path}/${relative.replaceAll('/', separator)}').copy('${content.path}/_cover');
+      coverBytes = await cover.length();
+      keyArt = 'worlds/${listed.id}/_cover';
+    }
+    final installed = LibraryWorld(
       id: listed.id,
       edition: '',
       name: listed.name,
       logline: listed.logline,
-      byteLength: 0,
-      installedAt: DateTime.now().toUtc(),
-      productions: const [],
-    );
-    final (world, items) = await _stageProductions(container, const [], content, staging, productions, onStep, control);
-    // Keep a checked cover independently of a production's folder, which a later update replaces.
-    final picture = world.productions.map((production) => production.picture).whereType<String>().firstOrNull;
-    String? keyArt;
-    var coverBytes = 0;
-    if (picture != null) {
-      final relative = picture.substring('worlds/${world.id}/'.length);
-      final cover = await File('${content.path}/${relative.replaceAll('/', Platform.pathSeparator)}').copy('${content.path}/_cover');
-      coverBytes = await cover.length();
-      keyArt = 'worlds/${world.id}/_cover';
-    }
-    final installed = LibraryWorld(
-      id: world.id,
-      edition: '',
-      name: world.name,
-      logline: world.logline,
       keyArt: keyArt,
-      byteLength: world.byteLength + coverBytes,
-      installedAt: world.installedAt,
-      productions: world.productions,
+      byteLength: made.fold(coverBytes, (sum, one) => sum + one.production.package!.byteLength),
+      installedAt: DateTime.now().toUtc(),
+      productions: List.unmodifiable([for (final one in made) one.production]),
     );
-    control._check();
-    await store.addWorld(installed, items, content);
+    await store.addWorld(installed, [for (final one in made) ...one.items], content);
     return installed;
   }
 
@@ -261,19 +307,25 @@ class WorldInstaller {
       control._check();
       final content = Directory('${staging.path}${Platform.pathSeparator}world');
       final manifest = await _check(zip, content, onStep, control);
-      final released = await installedListening(store, installed, manifest.productions.single.id);
-      final (next, part, changed) = await _describePart(
-        manifest,
-        content,
-        installed,
-        {for (final item in store.items) item.id: item},
-        [for (final source in released) source.document],
-        DateTime.now().toUtc(),
-      );
-      if (part.fingerprint != pin.fingerprint) throw const FilesDoNotMatch(1);
-      control._check();
-      await store.addPart(next, part, changed, content);
-      return next;
+      return await _join(() async {
+        control._check();
+        // The world as it now is, not as it was before the download.
+        final now = _held(world.id);
+        if (now == null) throw const InstallCancelled();
+        if (now.parts.any((part) => part.fingerprint == pin.fingerprint)) return now;
+        final released = await installedListening(store, now, manifest.productions.single.id);
+        final (next, part, changed) = await _describePart(
+          manifest,
+          content,
+          now,
+          {for (final item in store.items) item.id: item},
+          [for (final source in released) source.document],
+          DateTime.now().toUtc(),
+        );
+        if (part.fingerprint != pin.fingerprint) throw const FilesDoNotMatch(1);
+        await store.addPart(next, part, changed, content);
+        return next;
+      });
     } on FileSystemException catch (error) {
       throw await _full(error, needed);
     } finally {
@@ -299,23 +351,13 @@ class WorldInstaller {
     final pin = listed.pin;
     final installed = store.worlds.where((existing) => world.covers(existing.id)).firstOrNull;
     if (pin == null) throw const NotAPackage();
-    if (installed == null) {
-      // A film got before anything else of its world (R-107): it comes alone, and its world's page
-      // still offers Start.
-      if (listed.film == null) throw const NotAPackage();
-      final control = cancel ?? InstallCancel();
-      final needed = await _checkSpace(pin.byteLength);
-      final staging = await store.stageWorld();
-      try {
-        return await _installStandaloneWorld(world, [listed], staging, onStep, control);
-      } on FileSystemException catch (error) {
-        throw await _full(error, needed);
-      } finally {
-        if (await staging.exists()) await staging.delete(recursive: true);
-      }
-    }
-    final present = installedProduction(listed, installed);
-    if (present?.package?.fingerprint case final held? when held == pin.fingerprint && !incomplete(listed, present!)) return installed;
+    // A film comes alone before anything else of its world (R-107), whose page still offers Start;
+    // everything else joins a world that is here.
+    if (installed == null && listed.film == null) throw const NotAPackage();
+    // A world held under an id this one replaces is brought to it first: a package is of one world.
+    if (installed != null && installed.id != world.id) throw const NotAPackage();
+    final present = installed == null ? null : installedProduction(listed, installed);
+    if (present?.package?.fingerprint case final held? when held == pin.fingerprint && !incomplete(listed, present!)) return installed!;
     final control = cancel ?? InstallCancel();
     final needed = await _checkSpace(pin.byteLength);
     final staging = await store.stageWorld();
@@ -329,17 +371,10 @@ class WorldInstaller {
       }
       control._check();
       final content = Directory('${staging.path}${Platform.pathSeparator}production');
-      final (production, items) = await _describeProduction(zip, content, installed.id, listed, onStep, control);
+      final (production, items) = await _describeProduction(zip, content, world.id, listed, onStep, control);
       if (production.package!.fingerprint != pin.fingerprint) throw const FilesDoNotMatch(1);
-      final earlier = installed.productions.where((existing) => existing.id == production.id).firstOrNull;
-      final next = installed.copyWith(
-        productions: [for (final existing in installed.productions) existing.id == production.id ? production : existing, if (earlier == null) production],
-        byteLength: installed.byteLength - (earlier?.package?.byteLength ?? 0) + production.package!.byteLength,
-      );
-      if (earlier != null) await beforeSwap?.call();
-      control._check();
-      await store.addProduction(next, production, items, content);
-      return next;
+      if (_held(world.id)?.productions.any((existing) => existing.id == production.id) ?? false) await beforeSwap?.call();
+      return await _joinProductions(world, [(production: production, items: items, content: content)], staging, control);
     } on FileSystemException catch (error) {
       throw await _full(error, needed);
     } finally {
@@ -356,88 +391,75 @@ class WorldInstaller {
     void Function(InstallStep step)? onStep,
     InstallCancel control,
   ) async {
-    // A film is never brought by its world (R-107): only Get brings one.
-    final (world, items) = await _stageProductions(
-      prepared.world,
-      prepared.items,
-      prepared.content,
-      prepared.staging,
-      [
-        for (final production in listed)
-          if (production.alone != null) production,
-      ],
-      onStep,
-      control,
-    );
+    var world = prepared.world;
+    final items = [...prepared.items];
+    final missing = [
+      for (final production in listed)
+        if (installedProduction(production, world) == null) production,
+    ];
+    for (final (production: added, items: addedItems, content: checked) in await _stageProductions(world.id, missing, prepared.staging, onStep, control)) {
+      final to = Directory('${prepared.content.path}${Platform.pathSeparator}_productions${Platform.pathSeparator}${added.id}');
+      await to.parent.create(recursive: true);
+      await checked.rename(to.path);
+      world = world.copyWith(productions: [...world.productions, added], byteLength: world.byteLength + added.package!.byteLength);
+      items.addAll(addedItems);
+    }
     return PreparedWorld(
       manifest: prepared.manifest,
       world: world,
-      items: items,
+      items: List.unmodifiable(items),
       content: prepared.content,
       staging: prepared.staging,
       installed: prepared.installed,
     );
   }
 
-  Future<(LibraryWorld, List<LibraryItem>)> _stageProductions(
-    LibraryWorld initial,
-    List<LibraryItem> initialItems,
-    Directory content,
-    Directory staging,
+  /// Downloads and checks productions published on their own, each into a folder of its own in
+  /// [staging]. A film is never among a world's: only Get brings one (R-107).
+  Future<List<_Made>> _stageProductions(
+    String worldId,
     List<CatalogueProduction> listed,
+    Directory staging,
     void Function(InstallStep step)? onStep,
     InstallCancel control,
   ) async {
-    final alone = [
-      for (final production in listed)
-        if (production.pin != null && installedProduction(production, initial) == null) production,
-    ];
-    var world = initial;
-    final items = [...initialItems];
-    final separator = Platform.pathSeparator;
-    for (final production in alone) {
+    final made = <_Made>[];
+    for (final production in listed) {
       control._check();
-      final zip = '${staging.path}${separator}production.zip';
+      final zip = '${staging.path}${Platform.pathSeparator}production.zip';
       await _download(production.pin!, zip, onStep, control);
       control._check();
-      // Checked aside, then moved to the folder its own production id names, which its files' paths
-      // are under.
-      final checked = Directory('${staging.path}${separator}production');
-      final (added, addedItems) = await _describeProduction(zip, checked, world.id, production, onStep, control);
+      final content = Directory('${staging.path}${Platform.pathSeparator}production-${made.length}');
+      final (added, items) = await _describeProduction(zip, content, worldId, production, onStep, control);
       if (added.package!.fingerprint != production.pin!.fingerprint) throw const FilesDoNotMatch(1);
-      final to = Directory('${content.path}${separator}_productions$separator${added.id}');
-      await to.parent.create(recursive: true);
-      await checked.rename(to.path);
-      world = world.copyWith(productions: [...world.productions, added], byteLength: world.byteLength + added.package!.byteLength);
-      items.addAll(addedItems);
+      made.add((production: added, items: items, content: content));
     }
-    return (world, List<LibraryItem>.unmodifiable(items));
+    return made;
   }
 
   /// Carries the productions an installed world has on their own into its new edition (R-72): a
   /// production published alone is not in the edition, so it would go with the old edition's folder.
   /// Its folder moves across, once the old edition has stopped playing, and its items keep their
   /// places as the edition's do.
-  Future<PreparedWorld> _carryProductions(PreparedWorld prepared, LibraryWorld installed) async {
+  Future<(LibraryWorld, List<LibraryItem>)> _carry(LibraryWorld world, List<LibraryItem> items, Directory content) async {
     final carried = [
-      for (final production in installed.productions)
-        if (production.package != null && !prepared.world.productions.any((existing) => existing.id == production.id)) production,
+      for (final production in _held(world.id)?.productions ?? const <LibraryProduction>[])
+        if (production.package != null && !world.productions.any((existing) => existing.id == production.id)) production,
     ];
-    if (carried.isEmpty) return prepared;
-    final separator = Platform.pathSeparator;
-    final from = Directory('${store.worldDirectory(installed.id).path}${separator}_productions');
-    if (await from.exists()) await from.rename('${prepared.content.path}${separator}_productions');
+    if (carried.isEmpty) return (world, items);
+    for (final production in carried) {
+      final from = Directory(store.resolve(production.package!.folder));
+      final to = Directory('${content.path}${Platform.pathSeparator}_productions${Platform.pathSeparator}${production.id}');
+      await to.parent.create(recursive: true);
+      if (await from.exists()) await from.rename(to.path);
+    }
     final ids = {for (final production in carried) ...production.itemIds};
-    return PreparedWorld(
-      manifest: prepared.manifest,
-      world: prepared.world.copyWith(
-        productions: [...prepared.world.productions, ...carried],
-        byteLength: prepared.world.byteLength + carried.fold<int>(0, (sum, production) => sum + production.package!.byteLength),
+    return (
+      world.copyWith(
+        productions: [...world.productions, ...carried],
+        byteLength: world.byteLength + carried.fold<int>(0, (sum, production) => sum + production.package!.byteLength),
       ),
-      items: List.unmodifiable([...prepared.items, ...store.items.where((item) => ids.contains(item.id))]),
-      content: prepared.content,
-      staging: prepared.staging,
-      installed: prepared.installed,
+      List<LibraryItem>.unmodifiable([...items, ...store.items.where((item) => ids.contains(item.id))]),
     );
   }
 
@@ -587,7 +609,7 @@ class WorldInstaller {
       final withParts = await _withParts(prepared, package.parts, onStep, control);
       await beforeSwap?.call();
       control._check();
-      return await commit(await _carryProductions(withParts, prepared.installed!));
+      return await _joinWorld(withParts.world, withParts.items, withParts.content);
     } on FileSystemException catch (error) {
       throw await _full(error, needed);
     } finally {
@@ -705,8 +727,7 @@ class WorldInstaller {
   /// keeping its places (P10 rule 3).
   Future<LibraryWorld> commit(PreparedWorld prepared) async {
     try {
-      await store.addWorld(prepared.world, prepared.items, prepared.content);
-      return prepared.world;
+      return await _joinWorld(prepared.world, prepared.items, prepared.content);
     } finally {
       if (await prepared.staging.exists()) await prepared.staging.delete(recursive: true);
     }

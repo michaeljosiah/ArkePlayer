@@ -266,6 +266,7 @@ class InstallController extends Notifier<InstallState> {
   /// Waits while anything of the world plays, then lets go of it, so the new edition's files are the
   /// ones its next play opens; the place is kept as it stops (P12 rule 4).
   Future<void> _released(CatalogueWorld world) async {
+    await ref.read(filmsOnScreenProvider).gone((item) => item.worldId != null && world.covers(item.worldId!));
     final engine = ref.read(audioEngineProvider);
     bool held() {
       final id = engine?.item?.worldId;
@@ -340,8 +341,11 @@ class ProductionInstallController extends Notifier<InstallState> {
     }
   }
 
-  /// Waits while the album plays, then lets go of it, so its next play opens the new files.
+  /// Waits while the album plays or the film is on screen, then lets go of it, so its next play opens
+  /// the new files.
   Future<void> _released() async {
+    final film = ref.read(installedWorldProvider(key.$1))?.productions.where((production) => production.id == key.$2).firstOrNull?.film;
+    if (film != null) await ref.read(filmsOnScreenProvider).gone((item) => item.id == film.item);
     final engine = ref.read(audioEngineProvider);
     bool held() => engine?.music?.worldId == key.$1 && engine?.music?.production.id == key.$2;
     if (engine == null || !held()) return;

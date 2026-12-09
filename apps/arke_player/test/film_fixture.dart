@@ -269,8 +269,12 @@ class PictureFilm extends StoryReel {
   PictureFilm({this.length = const Duration(milliseconds: 1666041), this.at = Duration.zero, this.picture});
 
   @override
-  final Duration length;
+  Duration length;
   final String? picture;
+
+  /// Held, it is still opening.
+  Completer<void>? opening;
+  bool disposed = false;
   Duration at;
   bool _playing = false;
   String? opened;
@@ -285,8 +289,20 @@ class PictureFilm extends StoryReel {
 
   void tick() => _ticks.tick();
 
+  /// As a phone's player ends when its decoder is taken from it.
+  void fail() {
+    length = Duration.zero;
+    at = Duration.zero;
+    _playing = false;
+    _ticks.tick();
+  }
+
   @override
-  Future<void> open(String path) async => opened = path;
+  Future<void> open(String path) async {
+    await opening?.future;
+    opened = path;
+  }
+
   @override
   Future<void> seek(Duration to) async {
     seeks.add(to);
@@ -313,7 +329,7 @@ class PictureFilm extends StoryReel {
   @override
   Widget view() => Image.file(File(picture == null ? opened! : designAsset(picture!)), key: const ValueKey('reel'), fit: BoxFit.cover);
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async => disposed = true;
 }
 
 class _Ticks extends ChangeNotifier {
