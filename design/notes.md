@@ -397,7 +397,7 @@ Approved by the owner the same day, with calls 55–58; the Studio's half is Stu
 ## A film, and a series (P30)
 
 The owner, 9 December 2026: "Yes, design it", after Episode 1 of Na Love or Juju was published as an
-interactive movie of one scene, the only way the Player had to carry a film. For approval, with calls 59–62.
+interactive movie of one scene, the only way the Player had to carry a film. Approved by the owner the same day, with calls 59–62.
 
 | Frame | What it shows |
 | --- | --- |
@@ -552,13 +552,13 @@ interactive movie of one scene, the only way the Player had to carry a film. For
    opens it.
 58. **A place follows a character** (P29d, approved): a description, then its sections after the story.
 
-59. **A series is one title, its episodes inside it** (P30a, for approval). The alternative is a poster for
+59. **A series is one title, its episodes inside it** (P30a, approved). The alternative is a poster for
    each episode, which buries the book.
-60. **A film is fetched only when asked, and alone** (P30b, for approval). Today it comes with its world, so
+60. **A film is fetched only when asked, and alone** (P30b, approved). Today it comes with its world, so
    Start on Na Love or Juju is 1.7 GB.
-61. **The next episode plays by itself after ten seconds** (P30i, for approval), as the owner said of stories
+61. **The next episode plays by itself after ten seconds** (P30i, approved), as the owner said of stories
    on 28 October. The alternative waits for a press.
-62. **Watching counts as reading** (P30j, for approval): an episode watched finds its people and places, and
+62. **Watching counts as reading** (P30j, approved): an episode watched finds its people and places, and
    hands you to the book where it stops. Without it, the film and the book know nothing of each other.
 
 ## What this rests on
