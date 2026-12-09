@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "serial": 56,
+  "serial": 57,
   "feature": { "world": "the-red-quiet" },
   "band": "the-undersong",
   "worlds": [
@@ -181,6 +181,19 @@
           "pins": {
             "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-picture-20261031.jpg", "byteLength": 136759, "sha256": "620d7632e6624bbebdce0f0ed884d9d7a96f8f8f9629fcf64817aafad9bf45dd" },
             "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-tall-20261031.jpg", "byteLength": 162116, "sha256": "7c91f350409faeb5bac3cd273eb5a2be921b629dd1c499e97edd3d06379394a9" }
+          } },
+        { "id": "na-love-or-juju-episode-1", "title": "Na Love or Juju: Episode 1", "kind": "Film · 28 m",
+          "pins": {
+            "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-picture-20261209.jpg", "byteLength": 133599, "sha256": "0fc4b3817c9ca33cc52d0afe52efe44dd33b903ec042e3498d69220c51d4af3b" },
+            "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-tall-20261209.jpg", "byteLength": 251015, "sha256": "f86c3d08f3c3bb91dc2269dfbdd6b568e254ef0c2259d921e931e8f11d06a97e" }
+          },
+          "story": {
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-09/na-love-or-juju-episode-1-2026-12-09.zip",
+            "byteLength": 576743026,
+            "sha256": "cb2b6a2d07771d533c5b871b190931fe4e4b223c31f2b0648864b5e4ed41726d",
+            "edition": "2026-12-09",
+            "fingerprint": "7e4012b397b730b5f2e4cff51699a2931ab21a6b0e23385f14fc4ae83e6fdc98",
+            "version": 1
           } }
       ],
       "package": {

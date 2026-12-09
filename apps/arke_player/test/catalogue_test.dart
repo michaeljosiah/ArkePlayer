@@ -61,7 +61,7 @@ void main() {
   });
 
   test('Na Love or Juju’s Tall cover is its book cover, upright (P16 call 14)', () {
-    final juju = catalogue.singleWhere((world) => world.id == 'na-love-or-juju').productions.single;
+    final juju = catalogue.singleWhere((world) => world.id == 'na-love-or-juju').productions.first;
     expect(juju.tall, 'assets/worlds/na-love-or-juju/cover-tall.jpg');
   });
 
@@ -181,6 +181,22 @@ void main() {
     expect(juju.package!.sha256, 'e8536894c79ca94611d6d2acf6de0dbba25e957843eea7a7b72f675ec2c8be2b');
     expect(juju.package!.edition, '2026-11-28');
     expect(juju.guide!.sha256, 'd3f2cc4fd571728151c5679c46bceae6621ace8f55b06203eb5b3590df535005');
-    expect(juju.productions.single.title, 'Na love or Juju');
+    expect([for (final production in juju.productions) production.title], ['Na love or Juju', 'Na Love or Juju: Episode 1']);
+  });
+
+  test('Na Love or Juju’s Episode 1 is listed as a story, the way a film can be played (SPEC-058 R-82)', () {
+    // The series' first episode, 27 min 46 s. The Player has no package for a plain film, so it goes as an
+    // interactive movie of one scene with no choice: released Players open it playing, with a scrubber
+    // over its whole length and a place kept. Its kind line says Film, and it is never a `package`.
+    final episode = catalogue
+        .singleWhere((world) => world.id == 'na-love-or-juju')
+        .productions
+        .singleWhere((production) => production.id == 'na-love-or-juju-episode-1');
+    expect(episode.package, isNull);
+    expect(episode.story!.sha256, 'cb2b6a2d07771d533c5b871b190931fe4e4b223c31f2b0648864b5e4ed41726d');
+    expect(episode.story!.playable, isTrue);
+    expect(episode.kind, 'Film · 28 m');
+    expect(episode.picturePin, isNotNull);
+    expect(episode.tallPin, isNotNull);
   });
 }
