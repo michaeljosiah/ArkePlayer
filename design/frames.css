@@ -697,3 +697,60 @@
 .ap .tzcol{position:absolute;left:50%;top:0;bottom:0;width:450px;margin-left:-225px;overflow:hidden}
 .ap.tablet .gn-spread img{height:800px;width:533px}
 .ap .fp{position:absolute;right:0;top:0;bottom:0;width:320px;background:color-mix(in srgb,var(--media-overlay-bg) 62%,transparent);backdrop-filter:blur(26px) saturate(150%);-webkit-backdrop-filter:blur(26px) saturate(150%);border-left:1px solid color-mix(in srgb,var(--media-overlay-fg) 12%,transparent);padding-top:60px}
+/* ---- P30 · a film and a series ---------------------------------------------------------------- */
+/* Its cover fills the phone, lettered, melting into the page at its foot; then one line and one press. */
+.ap .fh{position:relative;flex:none;overflow:hidden;background:var(--media-overlay-bg);color:var(--media-overlay-fg)}
+.ap .fh>.art{display:block;width:100%;aspect-ratio:390/556;object-fit:cover;object-position:50% 100%;-webkit-mask-image:linear-gradient(to bottom,#000 88%,transparent 99%);mask-image:linear-gradient(to bottom,#000 88%,transparent 99%)}
+.ap .fh>.top{position:absolute;z-index:3;left:12px;right:12px;top:52px;display:flex;justify-content:space-between}
+.ap .fh>.in{position:relative;z-index:2;margin-top:-24px;padding:0 16px 14px}
+.ap .fh .cd{margin:0}
+.ap .fh.pane{width:460px;height:100%;z-index:7}
+.ap .fh.pane>.art{aspect-ratio:auto;height:640px}
+.ap .fh.pane>.sb{position:absolute;left:0;right:0;top:0}
+.ap .fh.pane>.sb>span:last-child{visibility:hidden}
+.ap .fh.pane>.in{padding:0 24px;margin-top:-18px}
+/* An episode: a Wide still, its name, its length, and where it is. */
+.ap .fe{display:flex;align-items:center;gap:14px;padding:7px 16px}
+.ap .fe .th{position:relative;width:144px;height:81px;flex:none;border-radius:9px;overflow:hidden;background:var(--secondary)}
+.ap .fe .th>img{width:100%;height:100%;object-fit:cover}
+.ap .fe .th>.bar{position:absolute;left:8px;right:8px;bottom:7px;height:3px;margin:0;background:color-mix(in srgb,var(--media-overlay-fg) 34%,transparent)}
+.ap .fe .th>.bar>i{background:var(--media-overlay-fg)}
+.ap .fe .th .mid{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted-foreground)}
+.ap .fe .th .tag{position:absolute;left:6px;top:6px;background:var(--media-overlay-fg);color:var(--media-overlay-bg)}
+.ap .fe .t{font:var(--type-ui);font-size:var(--text-base);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap .fe .m{margin-top:3px;font:var(--type-meta);font-variant-numeric:tabular-nums;color:var(--muted-foreground)}
+.ap .fe .end{width:44px;height:44px;margin-right:-10px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:var(--muted-foreground)}
+.ap .fe .end.go{color:inherit}
+.ap .fe.seen .t,.ap .fe.soon .t{color:var(--muted-foreground)}
+.ap .fe.soon .th{background:none;border:1px dashed color-mix(in srgb,currentColor 26%,transparent)}
+.ap .wr .fe{padding:8px 28px}
+.ap .wr .fe .th{width:208px;height:117px}
+/* The bar, broken where its chapters begin. */
+.ap .chb{position:relative;display:flex;gap:3px;height:4px}
+.ap .chb>span{position:relative;height:4px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--media-overlay-fg) 26%,transparent)}
+.ap .chb>span>i{position:absolute;left:0;top:0;bottom:0;background:var(--media-overlay-fg)}
+.ap .chb>b{position:absolute;top:50%;width:14px;height:14px;border-radius:99px;background:var(--media-overlay-fg);transform:translate(-50%,-50%);box-shadow:var(--shadow-md)}
+/* Chapters, over the foot of a film. */
+.ap .chs{position:absolute;z-index:6;left:0;right:0;bottom:0;padding:70px 0 26px;background:linear-gradient(to top,color-mix(in srgb,var(--media-overlay-bg) 94%,transparent) 58%,transparent)}
+.ap .chs .h{display:flex;align-items:center;padding:0 48px;margin-bottom:10px;font:var(--type-h3)}
+.ap .chs .r2{display:flex;gap:12px;padding:0 48px}
+.ap .chs .c{width:178px;flex:none}
+.ap .chs .c .im{position:relative;height:100px;border-radius:9px;overflow:hidden}
+.ap .chs .c .im>img{width:100%;height:100%;object-fit:cover}
+.ap .chs .c.on .im{outline:2px solid var(--media-overlay-fg);outline-offset:2px}
+.ap .chs .c .im .bar{position:absolute;left:8px;right:8px;bottom:7px;height:3px;margin:0;background:color-mix(in srgb,var(--media-overlay-fg) 34%,transparent)}
+.ap .chs .c .im .bar>i{background:var(--media-overlay-fg)}
+.ap .chs .c .t{margin-top:8px;font:var(--type-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ap .chs .c .m{font:var(--type-meta);font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--media-overlay-fg) 70%,transparent)}
+/* Next: the episode to come fills the screen, and its press fills as it waits. */
+.ap .nxt{position:absolute;z-index:4;left:48px;bottom:40px;width:420px}
+.ap .nxt .eb{font:var(--type-ui);color:color-mix(in srgb,var(--media-overlay-fg) 78%,transparent)}
+.ap .nxt h2{margin-top:2px;font:var(--weight-bold) var(--text-3xl)/1.1 var(--font-sans);letter-spacing:var(--tracking-tighter)}
+.ap .nxt .m{margin-top:6px;font:var(--type-ui);font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--media-overlay-fg) 78%,transparent)}
+.ap .nxt .btns{display:flex;gap:8px;margin-top:18px}
+.ap.media .nxt .btn{height:50px;min-width:132px}
+.ap.media .nxt .btn.fill{background:linear-gradient(to right,var(--media-overlay-fg) var(--at),color-mix(in srgb,var(--media-overlay-fg) 72%,transparent) var(--at));color:var(--media-overlay-bg)}
+.ap .nsh{position:absolute;inset:0;background:linear-gradient(to right,color-mix(in srgb,var(--media-overlay-bg) 92%,transparent) 8%,transparent 78%),linear-gradient(to top,color-mix(in srgb,var(--media-overlay-bg) 60%,transparent),transparent 60%)}
+.ap.media .skp{position:absolute;z-index:5;background:color-mix(in srgb,var(--media-overlay-bg) 58%,transparent);border:1px solid color-mix(in srgb,var(--media-overlay-fg) 24%,transparent);backdrop-filter:blur(18px)}
+/* A film sits on black, so the bars in its own picture disappear into the screen. */
+.ap.film{background:#000}
