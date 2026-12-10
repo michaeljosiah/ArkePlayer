@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "serial": 56,
+  "serial": 58,
   "feature": { "world": "the-red-quiet" },
   "band": "the-undersong",
   "worlds": [
@@ -176,12 +176,40 @@
       "logline": "Ife cannot make a man want her. She can only make wanting her cost him everything. Now the most disciplined man in Lagos is buying her a car she never asked for, and his best friend has found a trail of ruined men behind her. Is Ade truly in love? Or has his heart been twisted by something far darker?",
       "keyArt": "assets/worlds/na-love-or-juju/key-art.jpg",
       "pins": { "keyArt": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-keyArt-20261031.jpg", "byteLength": 639117, "sha256": "bf0730e39e861b32ff920c8cae750bf220381220c9f49edd1a98b6aae5ed29e5" } },
+      "series": [
+        { "id": "na-love-or-juju-series", "title": "Na Love or Juju",
+          "pins": {
+            "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-series-tall-20261210.jpg", "byteLength": 246884, "sha256": "8d85ea3db4d158a2bfecc28a2999dd238e480f312ba4fa7c2f84d240ad8d8f7c" }
+          } }
+      ],
       "productions": [
         { "title": "Na love or Juju", "kind": "Audiobook · Book · 12 h 28 m", "picture": "assets/worlds/na-love-or-juju/cover.jpg", "tall": "assets/worlds/na-love-or-juju/cover-tall.jpg",
           "pins": {
             "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-picture-20261031.jpg", "byteLength": 136759, "sha256": "620d7632e6624bbebdce0f0ed884d9d7a96f8f8f9629fcf64817aafad9bf45dd" },
             "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-tall-20261031.jpg", "byteLength": 162116, "sha256": "7c91f350409faeb5bac3cd273eb5a2be921b629dd1c499e97edd3d06379394a9" }
-          } }
+          } },
+        { "id": "na-love-or-juju-episode-1", "title": "Na Love or Juju: Episode 1", "kind": "Film · 28 m",
+          "pins": {
+            "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-picture-20261209.jpg", "byteLength": 133599, "sha256": "0fc4b3817c9ca33cc52d0afe52efe44dd33b903ec042e3498d69220c51d4af3b" },
+            "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-tall-20261209.jpg", "byteLength": 251015, "sha256": "f86c3d08f3c3bb91dc2269dfbdd6b568e254ef0c2259d921e931e8f11d06a97e" }
+          },
+          "story": {
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-09/na-love-or-juju-episode-1-2026-12-09.zip",
+            "byteLength": 576743026,
+            "sha256": "cb2b6a2d07771d533c5b871b190931fe4e4b223c31f2b0648864b5e4ed41726d",
+            "edition": "2026-12-09",
+            "fingerprint": "7e4012b397b730b5f2e4cff51699a2931ab21a6b0e23385f14fc4ae83e6fdc98",
+            "version": 1
+          },
+          "film": {
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-09/na-love-or-juju-episode-1-film-2026-12-09.zip",
+            "byteLength": 576624176,
+            "sha256": "8fae2bf718cdac9154ecdd17e268c8c969d4ef66c02b80ec007c43d3ee5aa4bb",
+            "edition": "2026-12-09",
+            "fingerprint": "92f3e6d576f76c3e4f0b5b2663485850b2e685f8f52ee720dc6defe9690921ab",
+            "version": 1
+          },
+          "series": { "id": "na-love-or-juju-series", "number": 1 } }
       ],
       "package": {
         "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-2026-11-28/na-love-or-juju-player-2026-11-28.zip",

@@ -61,7 +61,7 @@ void main() {
   });
 
   test('Na Love or Juju’s Tall cover is its book cover, upright (P16 call 14)', () {
-    final juju = catalogue.singleWhere((world) => world.id == 'na-love-or-juju').productions.single;
+    final juju = catalogue.singleWhere((world) => world.id == 'na-love-or-juju').productions.first;
     expect(juju.tall, 'assets/worlds/na-love-or-juju/cover-tall.jpg');
   });
 
@@ -181,6 +181,28 @@ void main() {
     expect(juju.package!.sha256, 'e8536894c79ca94611d6d2acf6de0dbba25e957843eea7a7b72f675ec2c8be2b');
     expect(juju.package!.edition, '2026-11-28');
     expect(juju.guide!.sha256, 'd3f2cc4fd571728151c5679c46bceae6621ace8f55b06203eb5b3590df535005');
-    expect(juju.productions.single.title, 'Na love or Juju');
+    expect([for (final production in juju.productions) production.title], ['Na love or Juju', 'Na Love or Juju']);
+  });
+
+  test('Na Love or Juju’s series is one title with Episode 1 inside, a film only Get brings (SPEC-058 R-106)', () {
+    final world = catalogue.singleWhere((world) => world.id == 'na-love-or-juju');
+    final series = world.productions.singleWhere((production) => production.isSeries);
+    expect(series.id, 'na-love-or-juju-series');
+    expect(series.kind, 'Series · 1 episode');
+    expect(series.tallPin!.sha256, '8d85ea3db4d158a2bfecc28a2999dd238e480f312ba4fa7c2f84d240ad8d8f7c');
+
+    final episode = series.episodes.single;
+    expect(episode.id, 'na-love-or-juju-episode-1');
+    expect(episode.kind, 'Film · 28 m');
+    expect(episode.film!.sha256, '8fae2bf718cdac9154ecdd17e268c8c969d4ef66c02b80ec007c43d3ee5aa4bb');
+    expect(episode.pin, same(episode.film));
+    // Never fetched with the world, nor counted in what Get on the world says it will download.
+    expect(episode.alone, isNull);
+    expect(world.downloadBytes, world.package!.byteLength);
+    // A Player from before films plays this instead, an interactive movie of one scene with no choice.
+    expect(episode.package, isNull);
+    expect(episode.story!.sha256, 'cb2b6a2d07771d533c5b871b190931fe4e4b223c31f2b0648864b5e4ed41726d');
+    expect(episode.picturePin, isNotNull);
+    expect(episode.tallPin, isNotNull);
   });
 }
