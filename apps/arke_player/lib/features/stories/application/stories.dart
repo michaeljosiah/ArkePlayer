@@ -164,7 +164,12 @@ class VideoStoryReel extends StoryReel {
     if (path == _path && _video != null) return;
     final before = _video;
     final video = VideoPlayerController.file(File(path));
-    await video.initialize();
+    try {
+      await video.initialize();
+    } on Object {
+      await video.dispose();
+      rethrow;
+    }
     video.addListener(_changes.tick);
     _video = video;
     _path = path;

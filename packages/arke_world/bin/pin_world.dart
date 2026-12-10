@@ -20,7 +20,8 @@ import 'package:crypto/crypto.dart';
 /// A story (R-79, R-82), an interactive movie or a visual novel, is a production package too, pinned
 /// with `--production`: it prints the pin with the story document's `version` as the production's
 /// `story`, never as its `package`, which every Player of rev 11 would fetch and could not play.
-/// A graphic novel (SPEC-064 R-51) is likewise pinned as `comic`, with its document's version.
+/// A graphic novel (SPEC-064 R-51) is likewise pinned as `comic`, and a film (SPEC-058 R-106) as
+/// `film`, each with its document's version; an episode also prints its `series` and number.
 ///
 ///   `dart run arke_world:pin_world <package.zip> <https url>`
 ///   `dart run arke_world:pin_world <part.zip> <https url> --follows <edition fingerprint>`
@@ -77,7 +78,10 @@ Future<Map<String, Object?>> pinWorldPackage(List<String> args) async {
     return {
       'production': {
         'id': production.id,
-        if (manifest.comics.containsKey(production.id))
+        if (manifest.films[production.id] case final film?) ...{
+          'film': {...pin, 'version': filmVersion},
+          if (film.series case final series?) 'series': {'id': series.id, 'number': series.number},
+        } else if (manifest.comics.containsKey(production.id))
           'comic': {...pin, 'version': comicVersion}
         else if (manifest.stories.containsKey(production.id))
           'story': {...pin, 'version': storyVersion}

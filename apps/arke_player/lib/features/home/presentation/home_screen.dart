@@ -156,7 +156,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final there =
           productionId != null &&
           ((held?.productions.any((production) => production.id == productionId) ?? false) ||
-              world.productions.any((production) => production.id == productionId && production.comic != null && production.alone != null));
+              // A film or a series has its page before any of it is here too (P30 rule 2).
+              world.productions.any(
+                (production) => production.id == productionId && ((production.comic != null && production.alone != null) || production.isFilm),
+              ));
       context.push(there ? Routes.production(page, productionId) : page);
     }
 

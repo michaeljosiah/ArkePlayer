@@ -102,6 +102,53 @@ class LibraryComic {
   );
 }
 
+/// A film as installed, or one episode of a series (SPEC-058 R-104; Player P30): where its film
+/// document is, the library item it plays as, its series and number in it, and how far into one of
+/// the world's books it goes, so a shelf and Continue need not read the document.
+class LibraryFilm {
+  const LibraryFilm({required this.document, required this.item, required this.length, this.series, this.reaches, this.tall});
+
+  /// The film document, relative to the library's root.
+  final String document;
+
+  /// The library item it plays as, which keeps its place.
+  final String item;
+  final Duration length;
+
+  /// Set on an episode: its series by id and title, and its number in it.
+  final ({String id, String title, int number})? series;
+
+  /// Watched to its end, it counts as reading this book through this chapter (P30 rule 14).
+  final ({String production, int chapter})? reaches;
+
+  /// Its Tall cover, relative to the library's root.
+  final String? tall;
+
+  Map<String, Object?> toJson() => {
+    'document': document,
+    'item': item,
+    'lengthMs': length.inMilliseconds,
+    if (series case final series?) 'series': {'id': series.id, 'title': series.title, 'number': series.number},
+    if (reaches case final reaches?) 'reaches': {'production': reaches.production, 'chapter': reaches.chapter},
+    if (tall != null) 'tall': tall,
+  };
+
+  static LibraryFilm fromJson(Map<String, Object?> json) => LibraryFilm(
+    document: json['document']! as String,
+    item: json['item']! as String,
+    length: Duration(milliseconds: json['lengthMs']! as int),
+    series: switch (json['series']) {
+      {'id': final String id, 'title': final String title, 'number': final int number} => (id: id, title: title, number: number),
+      _ => null,
+    },
+    reaches: switch (json['reaches']) {
+      {'production': final String production, 'chapter': final int chapter} => (production: production, chapter: chapter),
+      _ => null,
+    },
+    tall: json['tall'] as String?,
+  );
+}
+
 /// A production published as a package of its own beside its world's edition (SPEC-058 R-68, R-72):
 /// the edition and fingerprint its pin in Arke's list names, so a changed one is its Update, and the
 /// folder it was installed into, `worlds/<id>/_productions/<production>`.
@@ -135,8 +182,8 @@ class LibraryProductionPackage {
 
 /// A production of an installed world (Arke Player P9 rule 6): its title, and the library items
 /// its book and narration became, so each plays and keeps its place as an added file does. A music
-/// production names its [music] instead (P17), an interactive one its [story] (P18), and one
-/// published alone its [package] (R-68).
+/// production names its [music] instead (P17), an interactive one its [story] (P18), a film its
+/// [film] (P30), and one published alone its [package] (R-68).
 class LibraryProduction {
   const LibraryProduction({
     required this.id,
@@ -149,6 +196,7 @@ class LibraryProduction {
     this.music,
     this.story,
     this.comic,
+    this.film,
     this.package,
   });
 
@@ -176,11 +224,14 @@ class LibraryProduction {
   /// Its pages, when it is a graphic novel (SPEC-064 R-50).
   final LibraryComic? comic;
 
+  /// Its film, when it is one, or an episode of a series (SPEC-058 R-104).
+  final LibraryFilm? film;
+
   /// The package it came in on its own (R-68, R-72); null when it came in its world's edition.
   final LibraryProductionPackage? package;
 
   /// The items this production plays from, narration first.
-  List<String> get itemIds => [?narration, ?book, ...bookParts];
+  List<String> get itemIds => [?narration, ?book, ...bookParts, ?film?.item];
 
   LibraryProduction copyWith({String? narration, List<String>? bookParts}) => LibraryProduction(
     id: id,
@@ -193,6 +244,7 @@ class LibraryProduction {
     music: music,
     story: story,
     comic: comic,
+    film: film,
     package: package,
   );
 
@@ -207,6 +259,7 @@ class LibraryProduction {
     if (music != null) 'music': music!.toJson(),
     if (story != null) 'story': story!.toJson(),
     if (comic != null) 'comic': comic!.toJson(),
+    if (film != null) 'film': film!.toJson(),
     if (package != null) 'package': package!.toJson(),
   };
 
@@ -221,6 +274,7 @@ class LibraryProduction {
     music: json['music'] == null ? null : LibraryMusic.fromJson((json['music']! as Map).cast<String, Object?>()),
     story: json['story'] == null ? null : LibraryStory.fromJson((json['story']! as Map).cast<String, Object?>()),
     comic: json['comic'] == null ? null : LibraryComic.fromJson((json['comic']! as Map).cast<String, Object?>()),
+    film: json['film'] == null ? null : LibraryFilm.fromJson((json['film']! as Map).cast<String, Object?>()),
     package: json['package'] == null ? null : LibraryProductionPackage.fromJson((json['package']! as Map).cast<String, Object?>()),
   );
 }
@@ -321,6 +375,10 @@ class LibraryWorld {
   /// The parts released since its edition, in order (SPEC-058 R-50). A new edition holds every
   /// chapter released, so its parts fall away when it is installed (R-55).
   final List<LibraryPart> parts;
+
+  /// Holds only what was published on its own (SPEC-058 R-107), such as a film got before the rest:
+  /// no edition of the world has come yet, so its page still offers Start.
+  bool get withoutEdition => edition.isEmpty;
 
   LibraryWorld copyWith({List<LibraryProduction>? productions, List<LibraryPart>? parts, int? byteLength}) => LibraryWorld(
     id: id,

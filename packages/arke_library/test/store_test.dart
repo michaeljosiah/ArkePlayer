@@ -250,6 +250,19 @@ void main() {
         place: book.place,
       );
       expect(whereLine(chaptered), 'Chapter 2 · 16 min left');
+      // A film's chapters are scenes of it, never the book's: the time left alone.
+      final film = LibraryItem(
+        id: 'film',
+        format: FileFormat.mp4,
+        title: 'Film',
+        byteLength: 1,
+        addedAt: book.addedAt,
+        file: 'film.mp4',
+        duration: chaptered.duration,
+        chapters: chaptered.chapters,
+        place: chaptered.place,
+      );
+      expect(whereLine(film), isNot(contains('Chapter')));
     });
 
     test('a prologue takes no number and the chapters after it count from 1 (SPEC-047 R-2)', () {

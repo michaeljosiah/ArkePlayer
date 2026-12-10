@@ -1316,4 +1316,62 @@ const P29 = [
 <div class="wr">${sb()}<div class="body"><p class="about" style="padding:6px 28px 0;max-width:720px">${ABOUT.ife}</p><div style="height:10px;flex:none"></div><div style="padding:0 12px">${storyGate(2)}</div></div></div>${foot4('Worlds', true)}`),
 ];
 
-export const FRAMES = { p1: withSize(P1), p2: withSize(P2), p3: withSize(P3), p4: withSize(P4), p5: withSize(P5), p6: withSize(P6), p7: withSize(P7), p8: withSize(P8), p9: withSize(P9), p10: withSize(P10), p11: withSize(P11), p12: withSize(P12), p13: withSize(P13), p14: withSize(P14), p15: withSize(P15), p16: withSize(P16), p17: withSize(P17), p18: withSize(P18), p19: withSize(P19), p20: withSize(P20), p21: withSize(P21), p22: withSize(P22), p23: withSize(P23), p24: withSize(P24), p25: withSize(P25), p26: withSize(P26), p27: withSize(P27), p28: withSize(P28), p29: withSize(P29) };
+// ---- P30 · a film and a series -------------------------------------------------------------------
+// The owner, 9 December 2026, after Na Love or Juju's first episode went out as an interactive movie of
+// one scene, the only way the Player had: "Yes, design it". Everything is Episode 1 as published (its
+// cover, stills, times and size); the second episode on, their pictures, sizes and dates are samples,
+// and so is the caption: Episode 1 carries none yet.
+const SERIES = { name: 'Na Love or Juju', tall: 'juju-film-tall.jpg', size: '577 MB', length: '27:46' };
+/** Its chapters, where each begins, and how long it runs, in seconds. */
+const FCH = [['Prelude', '0:00', 177, 'juju-film-t-creek.jpg', '50% 60%'], ['Gold on Gold', '2:57', 491, 'juju-film-t-club.jpg', '50% 50%'], ['Suya at Midnight', '11:08', 482, 'juju-film-t-suya.jpg', '40% 50%'], ['Ofada for Two', '19:10', 516, 'juju-film-t-kitchen.jpg', '50% 50%']];
+const FLEN = FCH.reduce((n, c) => n + c[2], 0);
+const chBar = (sec) => { let from = 0; return `<div class="chb">${FCH.map(([, , len]) => { const at = Math.max(0, Math.min(1, (sec - from) / len)); from += len; return `<span style="flex:${len}"><i style="width:${Math.round(at * 100)}%"></i></span>`; }).join('')}<b style="left:${((sec / FLEN) * 100).toFixed(1)}%"></b></div>`; };
+const trailer = `<span class="btn">${ic('clapper', 18)}Trailer</span>`;
+const fPress = { get: `<div class="ca"><span class="btn pri">${ic('download', 18)}Get <em>· ${SERIES.size}</em></span>${trailer}${bell()}</div>`, go: `<div class="ca"><span class="btn pri">${ic('play', 18)}Continue <em class="num">· 12 m left</em></span>${bell(true)}</div>`, next: `<div class="ca"><span class="btn pri">${ic('play', 18)}Continue <em>· Episode 2</em></span>${bell(true)}</div>` };
+const fMeta = (n = '1 episode') => `<div class="cd"><span class="grow num">Series · ${n}</span>${ageOf(WD.juju)}</div>`;
+const fHero = (press, { n, cls = '', pre = '' } = {}) => `<div class="fh on-media${cls ? ` ${cls}` : ''}">${pre}<img class="art" src="${A}${SERIES.tall}" alt="Na Love or Juju"><div class="top">${back}${more}</div><div class="in">${fMeta(n)}${press}</div></div>`;
+/** An episode's row: to get, in hand, watched, or still to come. */
+const fe = ({ img, pos = 'center', title, line, at = 0, state = '', tag = '' }) => `<div class="fe${state ? ` ${state}` : ''}"><span class="th">${img ? `<img src="${A}${img}" alt="" style="object-position:${pos}">` : `<span class="mid">${ic('calendar', 22)}</span>`}${tag}${at ? `<span class="bar"><i style="width:${at}%"></i></span>` : ''}</span><div class="grow"><div class="t">${title}</div><div class="m num">${line}</div></div>${state === 'get' ? `<span class="end go">${ic('download', 22)}</span>` : state === 'seen' ? `<span class="end">${heard}</span>` : state === 'now' ? `<span class="end go">${ic('play', 22)}</span>` : ''}</div>`;
+const EP1 = { img: 'juju-film-t-club.jpg', title: 'Episode 1' };
+/** The same series further on: one watched, one in hand, one new, one to come. */
+const fLater = `${fe({ ...EP1, line: '28 m', state: 'seen' })}${fe({ img: 'juju-w-tunde.jpg', pos: '50% 30%', title: 'Episode 2', line: '9 m left', at: 70, state: 'now' })}${fe({ img: 'juju-w-table.jpg', title: 'Episode 3', line: '31 m', state: 'get', tag: NEWTAG })}${fe({ title: 'Episode 4', line: 'Sat 23 Jan', state: 'soon' })}`;
+/** Offered once the last episode is watched: the world's book, from where the series stops. */
+const keepGoing = `${sh('Keep going')}<div class="er"><span class="th"><img src="${A}${WD.juju.tall}" alt=""></span><div class="grow"><div class="t">4 · My Friend Ade</div><div class="m"><span>Audiobook · 29 m</span></div></div><span class="end">${ic('play', 22)}</span></div>`;
+const FPEOPLE = [['juju-ife.jpg', 'Ife', 'Kept woman, keeper of men'], ['juju-ade.jpg', 'Adeyemi “Ade” Akinola', 'Self-made Lagos man'], ['juju-tunde.jpg', 'Tunde', 'The friend who was right'], ['juju-nkechi.jpg', 'Nkechi Obi', 'Ade’s operations manager'], ['juju-musa.jpg', 'Musa', 'Ade’s gateman']];
+const fPeople = (opts = {}) => FPEOPLE.map(([img, name, role]) => person(img, name, role, opts)).join('');
+const fTitle = (sub) => `<div class="ttl"><div class="eb">${SERIES.name}</div><div class="sc">${sub}</div></div>`;
+/** The player turned: P3b, with its chapters in the bar and at the top. */
+const fTurned = (img, { sub, at, sec, cap = '', top = true }) => `<img class="pic fit" src="${A}${img}" alt="">${top ? `<div class="st" style="height:140px"></div><div class="sbot" style="height:170px"></div>
+<div class="ptop" style="top:14px;left:40px;right:40px">${close}${fTitle(sub)}<span class="ib">${ic('list', 20)}</span><span class="ib on">${ic('captions', 20)}</span></div>
+${cap ? `<div class="cap" style="bottom:104px;max-width:600px">${cap}</div>` : ''}
+<div style="position:absolute;z-index:4;left:48px;right:48px;bottom:16px">${chBar(sec)}<div class="trow" style="margin-top:10px"><span style="display:flex;align-items:center;gap:6px"><span class="ib">${ic('pause', 22)}</span><span class="ib">${seek(10, true, 22)}</span><span class="ib">${seek(10, false, 22)}</span><span class="num" style="margin-left:8px;font:var(--type-ui);color:color-mix(in srgb,var(--media-overlay-fg) 82%,transparent)">${at} / ${SERIES.length}</span></span><span class="ib">${ic('unfull', 20)}</span></div></div>` : ''}`;
+
+const P30 = [
+  frame('P30a', 'Its world: the series beside the book', 'phone', `${sb(true)}<div class="body">${wHero(WD.juju, goPress('Chapter 3'), { data: 'Romance · 2 titles' })}<div class="hrow" style="padding-top:16px">${poster({ tall: WD.juju.tall, title: 'Na love or Juju', kind: 'Audiobook · Book', mark: 'headphones' })}${poster({ tall: SERIES.tall, pos: '50% 100%', title: SERIES.name, kind: 'Series · 1 episode', mark: 'clapper', tag: NEWTAG })}</div></div>${foot4('Worlds')}`),
+
+  frame('P30b', 'Its page: the cover, and one press', 'phone', `${sb(true)}<div class="body">${fHero(fPress.get)}${sh('Episodes')}${fe({ ...EP1, line: '28 m', state: 'get' })}</div>${foot4('Worlds')}`),
+
+  frame('P30c', 'On the phone, further down', 'phone', `${sb(true)}<div class="body"><div style="margin-top:-292px;flex:none">${fHero(fPress.go).replace(`<div class="top">${back}${more}</div>`, '')}</div>${sh('Episodes')}${fe({ ...EP1, line: '12 m left', at: 57, state: 'now' })}${sh('People')}<div class="hrow">${fPeople()}</div></div><div class="fh" style="position:absolute;left:0;right:0;top:0;background:none;overflow:visible"><div class="top">${back}${more}</div></div>${foot4('Worlds')}`),
+
+  frame('P30d', 'Later on: watched, in hand, new, and still to come', 'phone', `${sb()}${scrolledHead(SERIES.name)}<div class="body">${sh('Episodes')}${fLater}${sh('People')}<div class="hrow">${fPeople()}</div></div>${foot4('Worlds')}`),
+
+  frame('P30e', 'Playing, held upright: its chapters in the bar', media('film'), `<img src="${A}juju-film-club.jpg" alt="" style="position:absolute;left:0;top:292px;width:390px;height:219px;object-fit:cover"><div class="st"></div><div class="sbot" style="height:300px"></div>${sb(true)}
+<div class="ptop">${close}${fTitle('Episode 1 · Gold on Gold')}<span class="ib">${ic('list', 20)}</span></div>
+<div style="position:absolute;z-index:4;left:20px;right:20px;bottom:44px">${chBar(428)}<div class="times"><span>7:08</span><span>${SERIES.length}</span></div>
+<div class="trow" style="margin-top:14px"><span class="ib">${ic('captions', 20)}</span><span class="ib">${seek(10, true, 24)}</span><span class="play">${ic('pause', 24)}</span><span class="ib">${seek(10, false, 24)}</span><span class="ib">${ic('full', 20)}</span></div></div>${hi()}`),
+
+  frame('P30f', 'Turned: the titles, and a way past them', 'turned media film', `${fTurned('juju-film-titles.jpg', { top: false })}<span class="btn skp" style="right:97px;bottom:30px">Skip titles</span>`),
+
+  frame('P30g', 'Turned: a tap', 'turned media film', fTurned('juju-film-suya.jpg', { sub: 'Episode 1 · Suya at Midnight', at: '15:41', sec: 941, cap: 'I have my own.' })),
+
+  frame('P30h', 'Chapters, over the film', 'turned media film', `<img class="pic fit" src="${A}juju-film-suya.jpg" alt=""><div class="dim"></div><div class="chs"><div class="h"><span class="grow">Chapters</span><span class="ib">${ic('x', 20, 2)}</span></div><div class="r2">${FCH.map(([name, from, , img, pos], i) => `<div class="c${i === 2 ? ' on' : ''}"><div class="im"><img src="${A}${img}" alt="" style="object-position:${pos}">${i === 2 ? '<span class="bar"><i style="width:57%"></i></span>' : ''}</div><div class="t">${name}</div><div class="m num">${from}</div></div>`).join('')}</div></div>`),
+
+  frame('P30i', 'The end: the next one plays', 'turned media film', `<img class="pic" src="${A}juju-w-tunde.jpg" alt="" style="object-position:50% 26%"><div class="nsh"></div><div class="nxt"><div class="eb">${SERIES.name}</div><h2>Episode 2</h2><div class="m">29 m</div><div class="btns"><span class="btn pri fill" style="--at:46%">${ic('play', 18)}Play</span><span class="btn">Not now</span></div></div>`),
+
+  frame('P30j', 'The end, with none to come yet', media(), `<img class="wob" src="${A}${SERIES.tall}" alt="">${sb(true)}<div class="ptop">${close}<span class="grow"></span></div><div class="cu" style="top:92px"><img src="${A}${SERIES.tall}" alt="" style="width:132px;height:198px;margin:0 auto 16px;border-radius:10px;object-fit:cover;box-shadow:var(--shadow-xl)"><h2>Caught up</h2><span class="btn pri">${ic('bell', 18)}Notify</span></div>
+<div class="on-media" style="position:absolute;z-index:4;left:0;right:0;bottom:30px">${keepGoing}${sh('People')}<div class="hrow">${fPeople()}</div></div>${hi()}`),
+
+  frame('P30k', 'A tablet: the cover at the left', 'tablet', `${fHero(fPress.next, { n: '3 episodes', cls: 'pane', pre: sb(true) })}<div class="wr">${sb()}<div class="body"><div style="padding:0 12px">${sh('Episodes')}</div>${fLater}<div style="padding:0 12px">${sh('People')}<div class="hrow">${fPeople({ w: 148 })}</div></div></div></div>${foot4('Worlds', true)}`),
+];
+
+export const FRAMES = { p1: withSize(P1), p2: withSize(P2), p3: withSize(P3), p4: withSize(P4), p5: withSize(P5), p6: withSize(P6), p7: withSize(P7), p8: withSize(P8), p9: withSize(P9), p10: withSize(P10), p11: withSize(P11), p12: withSize(P12), p13: withSize(P13), p14: withSize(P14), p15: withSize(P15), p16: withSize(P16), p17: withSize(P17), p18: withSize(P18), p19: withSize(P19), p20: withSize(P20), p21: withSize(P21), p22: withSize(P22), p23: withSize(P23), p24: withSize(P24), p25: withSize(P25), p26: withSize(P26), p27: withSize(P27), p28: withSize(P28), p29: withSize(P29), p30: withSize(P30) };

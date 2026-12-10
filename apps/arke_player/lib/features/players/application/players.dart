@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:arke_library/arke_library.dart';
 import 'package:arke_publication/arke_publication.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,3 +50,23 @@ final listeningPlanProvider = FutureProvider.autoDispose.family<ListeningPlan?, 
     return null;
   }
 });
+
+/// The films on screen, so a newer package of one waits until it is left: its files give way only then.
+class FilmsOnScreen {
+  final _items = <Object, LibraryItem>{};
+  final _left = StreamController<void>.broadcast(sync: true);
+
+  void show(Object screen, LibraryItem item) => _items[screen] = item;
+  void leave(Object screen) {
+    if (_items.remove(screen) != null) _left.add(null);
+  }
+
+  /// Completes once no film [of] holds is on screen.
+  Future<void> gone(bool Function(LibraryItem item) of) async {
+    while (_items.values.any(of)) {
+      await _left.stream.first;
+    }
+  }
+}
+
+final filmsOnScreenProvider = Provider<FilmsOnScreen>((ref) => FilmsOnScreen());

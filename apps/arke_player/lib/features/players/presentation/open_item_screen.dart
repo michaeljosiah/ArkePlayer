@@ -30,7 +30,8 @@ class OpenItemScreen extends ConsumerWidget {
           LibraryKind.listen => AudioPlayerScreen(item: item, store: store, startAt: startAt),
           LibraryKind.read when item.format == FileFormat.pdf => PdfScreen(item: item, store: store),
           LibraryKind.read => ReaderScreen(item: item, store: store),
-          LibraryKind.watch => FilmScreen(item: item, store: store),
+          // Keyed, so the next episode opened in its place is a player of its own.
+          LibraryKind.watch => FilmScreen(key: ValueKey(item.id), item: item, store: store, startAt: startAt),
         };
       },
     );

@@ -38,7 +38,11 @@ List<PicturePin> pinsOf(Iterable<CatalogueWorld> worlds) {
   for (final world in worlds) {
     for (final pin in [
       world.keyArtPin,
-      for (final production in world.productions) ...[production.picturePin, production.tallPin],
+      for (final production in world.productions) ...[
+        production.picturePin,
+        production.tallPin,
+        for (final episode in production.episodes) ...[episode.picturePin, episode.tallPin],
+      ],
     ]) {
       if (pin != null) byDigest.putIfAbsent(pin.sha256, () => pin);
     }

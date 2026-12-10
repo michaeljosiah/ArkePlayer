@@ -87,6 +87,8 @@ Future<void> addMissingParts({
   for (final world in store.worlds) {
     final listed = listedFor(catalogue, world.id);
     if (listed == null) continue;
+    // A world here only for what was got on its own (R-107) is not filled in behind its back.
+    if (world.withoutEdition && listed.package != null) continue;
     var waited = false;
     for (final part in missingParts(listed, world)) {
       final waiting = inboxFile(inbox, world.id, part);

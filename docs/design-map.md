@@ -313,6 +313,23 @@ Search finds a character or place by its description.
 |---|---|---|
 | P29a – P29e | A character and a place with a description and one row for the rest; Reveal; finished; a tablet | `features/worlds/presentation/guide_screens.dart` (`GuideEntryScreen`), `guide_widgets.dart` (`GuideDescription`, `GuideProse`, `GateRow`, `askReveal`), `features/worlds/application/search.dart`; `packages/arke_world/lib/src/guide.dart`, `reach.dart` |
 
+## A film, and a series (P30, built)
+
+A film or a series from a world is one title with a page of its own, and the film player knows its
+chapters, its titles and what comes after it (P30 rules 1 – 18, SPEC-058 R-104 – R-108). A film is fetched
+only by Get, and alone (call 60); watched to its end, it counts as reading its book that far (call 62).
+
+| Frame | Screen | File |
+| --- | --- | --- |
+| P30a | A series beside the book on its world's page | `features/worlds/presentation/world_screen.dart` (`_StoryHere`, `_StoryListed`) |
+| P30b – P30d, P30k | Its page: the cover, the press, episodes, people; a tablet | `features/films/presentation/film_title_screen.dart`, `film_widgets.dart` |
+| P30e – P30h | The player: chapters in the bar, Skip titles, the chapters listed | `features/players/presentation/film_screen.dart`, `features/films/presentation/chapter_strip.dart` |
+| P30i, P30j | The end: the next episode, or Caught up | `features/films/presentation/film_end.dart` |
+
+What a film is and where it stands is `features/films/application/films.dart`; its document is
+`arke_world` `film.dart`, held to the Studio's by the fixtures in `packages/arke_world/test/fixtures/film`.
+The trailer plays in the film player, not as a teaser's page: it is a film's own, with nothing to swipe to.
+
 ## A world already in Library (P10, approved, not built)
 
 SPEC-058 R-21, with adding a world package from a file (ArkePlayer #1). Not built.
