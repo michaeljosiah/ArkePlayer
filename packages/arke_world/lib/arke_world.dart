@@ -6,6 +6,7 @@ library;
 export 'src/catalogue.dart';
 export 'src/channel.dart';
 export 'src/comic.dart';
+export 'src/film.dart';
 export 'src/guide.dart';
 export 'src/hosted.dart';
 export 'src/install.dart';

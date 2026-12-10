@@ -20,6 +20,7 @@ void main() {
   String pack(String kind, {void Function(Map<String, dynamic>, Map<String, dynamic>?)? change, bool omitDocument = false}) {
     final (folder, name, documentName) = switch (kind) {
       'comic' => ('comic', 'world-comic', 'low-water-drawn'),
+      'film' => ('film', 'world-film', 'episode'),
       'story' => ('story', 'world-story', 'synthetic'),
       'music' => ('music', 'world-album', 'album'),
       'part' => ('part', 'part', 'valid'),
@@ -53,6 +54,7 @@ void main() {
       };
       final used = switch (kind) {
         'comic' => (readComic(jsonEncode(document), assets) as ComicOk).document.assetIds,
+        'film' => (readFilm(jsonEncode(document), assets) as FilmOk).document.assetIds,
         'story' => (readStory(jsonEncode(document), assets) as StoryOk).document.assetIds,
         'music' => (readMusic(jsonEncode(document), assets) as MusicOk).document.assetIds,
         'part' => (readListening(jsonEncode(document), assets) as ListeningOk).document.assetIds,
@@ -101,6 +103,25 @@ void main() {
       ],
     }),
   ).worlds.single.productions.single;
+
+  test('a film pins under a key of its own, with its series, and is only ever pressed for (SPEC-058 R-106)', () async {
+    final path = pack('film');
+    final production = (await cli.pinWorldPackage([path, url, '--production']))['production']! as Map<String, Object?>;
+    expect(production, {
+      'id': 'saltlight-1',
+      'film': {...expectedPin(path), 'version': 1},
+      'series': {'id': 'saltlight', 'number': 1},
+    });
+    final read = listed(production);
+    expect(read.film!.sha256, expectedPin(path)['sha256']);
+    expect((read.alone, read.pin?.sha256), (null, expectedPin(path)['sha256']), reason: 'fetched on Get, never on its own (call 60)');
+    expect(read.episode, (series: 'saltlight', number: 1));
+    final newer = listed({
+      ...production,
+      'film': {...expectedPin(path), 'version': 999},
+    });
+    expect((newer.needsNewerApp, newer.pin), (true, null));
+  });
 
   for (final kind in ['comic', 'story', 'music', 'production']) {
     test('$kind pins round-trip with exact outer bytes and the correct production capability', () async {

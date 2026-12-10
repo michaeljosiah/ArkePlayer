@@ -190,6 +190,9 @@ class _Notices implements Notices {
   Future<void> chapterArrived(LibraryStore? store, CatalogueWorld world, CataloguePart part, {List<LibraryWorld>? installed}) async => told.add(world.id);
 
   @override
+  Future<void> filmArrived(FilmNews news, {Iterable<LibraryWorld> installed = const []}) async => told.add(news.film.id!);
+
+  @override
   Future<void> init({void Function(String route)? onOpen}) async {}
 
   @override

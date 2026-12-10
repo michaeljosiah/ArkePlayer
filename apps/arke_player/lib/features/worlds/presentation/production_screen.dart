@@ -11,6 +11,8 @@ import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
 import '../../comics/presentation/comic_production_screen.dart';
+import '../../films/application/films.dart';
+import '../../films/presentation/film_title_screen.dart';
 import '../../players/application/music.dart';
 import '../../players/application/players.dart';
 import '../../players/presentation/episode_rows.dart';
@@ -72,6 +74,8 @@ class ProductionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Through a world's old id too (SPEC-058 R-30): a link from before it was updated still opens it.
     final world = ref.watch(installedWorldProvider(worldId));
+    // A film or a series is one page, whether or not any of it is here yet (P30 rule 2).
+    if (ref.watch(filmTitleProvider((worldId, productionId))) case final film?) return FilmTitleScreen(film: film, worldLocation: worldLocation);
     final production = world?.productions.where((production) => production.id == productionId).firstOrNull;
     final store = ref.watch(libraryStoreProvider).value;
     final items = {for (final item in ref.watch(libraryItemsProvider).value ?? const <LibraryItem>[]) item.id: item};

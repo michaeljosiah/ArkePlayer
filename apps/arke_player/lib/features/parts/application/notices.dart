@@ -14,6 +14,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../../app/catalogue_channel.dart';
 import '../../../app/router/routes.dart';
+import '../../films/application/films.dart';
 import '../../settings/domain/device_settings.dart';
 import 'parts.dart';
 
@@ -63,6 +64,21 @@ class Notices {
     return await ios?.requestPermissions(alert: true, badge: true, sound: true) ?? false;
   }
 
+  /// `Na Love or Juju` over `Episode 2` (P30j): it opens the series' page, with Get.
+  Future<void> filmArrived(FilmNews news, {Iterable<LibraryWorld> installed = const []}) async {
+    await init();
+    final (:world, :title, :film) = news;
+    final held = installed.where((candidate) => world.covers(candidate.id)).firstOrNull;
+    final name = film.episode == null ? film.title : episodeName(film.title, title.title, film.episode!.number);
+    await _plugin.show(
+      id: (world.id.hashCode ^ film.id.hashCode) & 0x7fffffff,
+      title: world.name,
+      body: [name, if (title.isSeries && title.title != world.name) title.title].join(' · '),
+      notificationDetails: const NotificationDetails(android: _channel, iOS: DarwinNotificationDetails()),
+      payload: Routes.production(Routes.world(held?.id ?? world.id), title.id!),
+    );
+  }
+
   /// `Legend of Dumah` over `Chapter 3 · Whispers from the Void` (P15i).
   Future<void> chapterArrived(LibraryStore? store, CatalogueWorld world, CataloguePart part, {List<LibraryWorld>? installed}) async {
     await init();
@@ -77,6 +93,38 @@ class Notices {
       payload: Routes.production(Routes.world(held?.id ?? world.id), part.production),
     );
   }
+}
+
+/// A film or an episode Arke's list names that this phone has not heard of: the world, its title in
+/// the list — the series, or the film — and the one that came.
+typedef FilmNews = ({CatalogueWorld world, CatalogueProduction title, CatalogueProduction film});
+
+String _told(CatalogueWorld world, CatalogueProduction film) => '${world.id}/${film.id}';
+
+/// The films new to a phone that has been [told] of some (P30j's Notify), and everything it has now
+/// been told of. A phone never told of any is told of none: what was out when it began is not news.
+/// One it already has, or cannot play, is not either.
+({List<FilmNews> news, Set<String> told}) filmNews(Iterable<CatalogueWorld> catalogue, Set<String>? told, {Iterable<LibraryWorld> installed = const []}) {
+  final films = <FilmNews>[
+    for (final world in catalogue)
+      for (final title in world.productions)
+        if (title.isFilm)
+          for (final film in title.isSeries ? title.episodes : [title])
+            if (film.id != null) (world: world, title: title, film: film),
+  ];
+  return (
+    news: [
+      if (told != null)
+        for (final one in films)
+          if (!told.contains(_told(one.world, one.film)) &&
+              one.film.pin != null &&
+              !installed.any(
+                (held) => one.world.covers(held.id) && held.productions.any((production) => production.id == one.film.id && production.film != null),
+              ))
+            one,
+    ],
+    told: {...?told, for (final one in films) _told(one.world, one.film)},
+  );
 }
 
 /// The notifications. Replaced in tests, which have no phone to notify.
@@ -141,6 +189,14 @@ void dailyCheckDispatcher() {
           await installer.fetchPart(part, file);
           if (settings.notify.contains(world.id)) await notices.chapterArrived(null, listed, part, installed: installed);
         }
+      }
+      // A film is told of and never fetched: it comes only when someone presses Get (call 60). A world
+      // need not be on the phone for its Notify to be on.
+      final key = '${catalogueChannel.preferencePrefix}toldFilms';
+      final (:news, :told) = filmNews(catalogue, prefs.getStringList(key)?.toSet(), installed: installed);
+      await prefs.setStringList(key, told.toList());
+      for (final one in news) {
+        if (settings.notify.any(one.world.covers)) await notices.filmArrived(one, installed: installed);
       }
       return true;
     } on Object {

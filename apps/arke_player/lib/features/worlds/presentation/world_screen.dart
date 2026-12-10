@@ -1,5 +1,3 @@
-import 'dart:math' show max;
-
 import 'package:arke_library/arke_library.dart';
 import 'package:arke_world/arke_world.dart';
 import 'package:flutter/material.dart';
@@ -11,9 +9,11 @@ import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
 import '../../comics/application/comics.dart';
+import '../../films/application/films.dart';
 import '../../players/application/music.dart';
 import '../../production/domain/production_kind.dart';
 import '../../stories/application/stories.dart';
+import '../application/discover.dart';
 import '../application/found.dart';
 import '../application/guides.dart';
 import '../application/worlds.dart';
@@ -83,8 +83,9 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final store = ref.watch(libraryStoreProvider).value;
     final name = installed?.name ?? listed!.name;
     // What the world holds, with what is still on its way (R-72), or what is here that the list no longer names.
-    final titles = max(installed?.productions.length ?? 0, listed?.productions.length ?? 0);
-    final picture = installed != null ? libraryPicture(store, installed.keyArt) : ref.keyArtOf(listed!);
+    final titles = titlesOf(listed, installed);
+    // What came alone before its world brought no key art of the world's (R-107): the list has it.
+    final picture = installed != null && !(installed.withoutEdition && listed != null) ? libraryPicture(store, installed.keyArt) : ref.keyArtOf(listed!);
     final guide = ref.watch(worldGuideProvider(id)).value?.guide;
     // What the reader has found, once the world is here and something in it waits (P23 rule 6).
     final reach = installed != null && guide != null && hasWaiting(guide) ? ref.watch(guideReachProvider(id)).value ?? GuideReach.none : null;
@@ -138,7 +139,13 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final held = <Widget>[
       if (installed != null && newer != null) ...[const SizedBox(height: 16), _NewEdition(world: installed, newer: newer)],
       switch (tab) {
-        WorldTab.story => installed != null ? _StoryHere(world: installed, location: location) : _StoryListed(world: listed!, location: location),
+        // What came alone before its world (R-107) is not the world: its titles are still the list's.
+        WorldTab.story when listed != null && (installed == null || (installed.withoutEdition && listed.package != null)) => _StoryListed(
+          world: listed,
+          held: installed,
+          location: location,
+        ),
+        WorldTab.story => _StoryHere(world: installed!, location: location),
         WorldTab.people => PeoplePanel(worldId: id, location: location),
         WorldTab.places => PlacesPanel(worldId: id, location: location),
         WorldTab.lore => LorePanel(worldId: id, location: location),
@@ -470,16 +477,27 @@ const _ungrouped = 6;
 /// A world's titles under Story, before it is here: posters, each with its kind. Nothing opens before it
 /// is here (P9 rule 3), but a graphic novel opens its own page, with Get (P21 call 35).
 class _StoryListed extends ConsumerWidget {
-  const _StoryListed({required this.world, required this.location});
+  const _StoryListed({required this.world, required this.location, this.held});
 
   final CatalogueWorld world;
+
+  /// What of it came alone, before the world (R-107): a title already here opens.
+  final LibraryWorld? held;
   final String location;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A graphic novel opens its own page, with Get (P21 call 35), and so does a film or a series (P30
+    // rule 2).
+    bool isHere(CatalogueProduction production) => held != null && [production, ...production.episodes].any((one) => installedProduction(one, held!) != null);
+    VoidCallback? opened(CatalogueProduction production, String? tag) {
+      final page = isHere(production) || (production.comic != null && production.alone != null) || production.isFilm;
+      return tag == null && production.id != null && page ? () => context.push(Routes.production(location, production.id!)) : null;
+    }
+
     Widget tile(CatalogueProduction production, double width, _Shape shape, ProductionKind mark) {
       // A story this Player cannot play is shown, and never fetched (R-82), whichever row it is in.
-      final tag = production.needsNewerApp ? 'Update app' : null;
+      final tag = production.needsNewerApp && !isHere(production) ? 'Update app' : null;
       final picture = ref.pictureOf(world, production);
       return switch (shape) {
         _Shape.poster => PosterTile(
@@ -490,12 +508,18 @@ class _StoryListed extends ConsumerWidget {
           width: width,
           tag: tag,
           mark: mark,
-          onOpen: tag == null && production.comic != null && production.alone != null && production.id != null
-              ? () => context.push(Routes.production(location, production.id!))
-              : null,
+          onOpen: opened(production, tag),
         ),
         _Shape.square => SquareTile(title: production.title, kind: production.kind, picture: picture, width: width, tag: tag, onOpen: null),
-        _Shape.wide => ProductionTile(title: production.title, kind: production.kind, picture: picture, width: width, tag: tag, mark: mark, onOpen: null),
+        _Shape.wide => ProductionTile(
+          title: production.title,
+          kind: production.kind,
+          picture: picture,
+          width: width,
+          tag: tag,
+          mark: mark,
+          onOpen: opened(production, tag),
+        ),
       };
     }
 
@@ -528,7 +552,15 @@ class _StoryHere extends ConsumerWidget {
       for (final production in listed?.productions ?? const <CatalogueProduction>[])
         if (production.needsNewerApp && installedProduction(production, world) == null) production,
     ];
-    final titles = <Object>[...world.productions, ...coming];
+    // A film or a series is one title, its episodes inside it (P30 rule 1), whatever of it is here.
+    final films = ref.watch(filmTitlesProvider(world.id));
+    final titles = <Object>[
+      for (final production in world.productions)
+        if (!isOfFilm(production, listed)) production,
+      for (final production in coming)
+        if (!production.isFilm) production,
+      ...films,
+    ];
     // P22i / call 44 expands an audiobook's chapters. A book-only title needs its
     // P22 poster: ProductionContents has no EPUB chapter rows to replace it.
     if (titles.length == 1 &&
@@ -552,6 +584,21 @@ class _StoryHere extends ConsumerWidget {
             _Shape.square => SquareTile(title: title, kind: kind, picture: picture, width: width, tag: tag, onOpen: onOpen),
             _Shape.wide => ProductionTile(title: title, kind: kind, picture: picture, width: width, tag: tag, fresh: fresh, mark: mark, onOpen: onOpen),
           };
+      if (entry is FilmTitle) {
+        // One here plays as it is, whatever the list now names.
+        final newer = (entry.listed?.needsNewerApp ?? false) && !entry.episodes.any((episode) => episode.here);
+        // Its own covers, the list's, else what its first episode came with.
+        final film = entry.episodes.map((episode) => episode.held).nonNulls.firstOrNull;
+        return drawn(
+          entry.title,
+          entry.kindLine,
+          (entry.listed == null || listed == null ? null : ref.pictureOf(listed, entry.listed)) ?? libraryPicture(store, film?.picture ?? world.keyArt),
+          tall: ref.tallOf(entry.listed) ?? libraryPicture(store, film?.film?.tall),
+          tag: newer ? 'Update app' : null,
+          fresh: entry.fresh(ref.watch(clockProvider)()),
+          onOpen: newer ? null : () => context.push(Routes.production(location, entry.id)),
+        );
+      }
       if (entry is CatalogueProduction) {
         return drawn(
           entry.title,
@@ -596,6 +643,7 @@ class _StoryHere extends ConsumerWidget {
     return _Titles<Object>(
       titles: titles,
       kindOf: (production) => switch (production) {
+        FilmTitle(:final series) => series ? ProductionKind.series : ProductionKind.film,
         CatalogueProduction(:final music?) => ProductionKind.ofMusic(music.name),
         CatalogueProduction(:final kind) => ProductionKind.ofLine(kind),
         LibraryProduction(:final music?) => ProductionKind.ofMusic(music.kind),
@@ -658,9 +706,15 @@ class _Titles<T> extends StatelessWidget {
 /// Once the hero has scrolled away, a head in the shelf's colours with back, the world's name and
 /// ⋯ (P11c, P11i), so the guide never runs under the status bar.
 class ScrolledHead extends StatefulWidget {
-  const ScrolledHead({required this.title, required this.child, this.onMore, super.key});
+  const ScrolledHead({required this.title, required this.child, this.onMore, this.after = 240, this.resting, super.key});
 
   final String title;
+
+  /// How far down the head comes: about where the hero's own title passes under it.
+  final double after;
+
+  /// What stays at the top until then, over the hero: a tall one's back and ⋯.
+  final Widget? resting;
   final VoidCallback? onMore;
   final Widget child;
 
@@ -669,8 +723,6 @@ class ScrolledHead extends StatefulWidget {
 }
 
 class _ScrolledHeadState extends State<ScrolledHead> {
-  /// About where the hero's title passes under the head.
-  static const _after = 240.0;
   bool _shown = false;
 
   @override
@@ -680,12 +732,13 @@ class _ScrolledHeadState extends State<ScrolledHead> {
       children: [
         NotificationListener<ScrollUpdateNotification>(
           onNotification: (notification) {
-            final shown = notification.depth == 0 && notification.metrics.axis == Axis.vertical && notification.metrics.pixels > _after;
+            final shown = notification.depth == 0 && notification.metrics.axis == Axis.vertical && notification.metrics.pixels > widget.after;
             if (notification.depth == 0 && notification.metrics.axis == Axis.vertical && shown != _shown) setState(() => _shown = shown);
             return false;
           },
           child: widget.child,
         ),
+        if (!_shown && widget.resting != null) Positioned(left: 0, right: 0, top: 0, child: widget.resting!),
         if (_shown)
           Positioned(
             left: 0,

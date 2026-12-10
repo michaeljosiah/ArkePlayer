@@ -8,6 +8,7 @@ import '../../../app/router/routes.dart';
 import '../../../app/services.dart';
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
+import '../../films/application/films.dart';
 import '../application/guides.dart';
 import '../application/worlds.dart';
 import 'world_shelf.dart';
@@ -109,7 +110,7 @@ class _Card extends ConsumerWidget {
       name: world.name,
       line: state is Installing
           ? state.short
-          : [...world.genres.take(1), titleCount(world.productions.length), if (people != null && people > 0) characterCount(people)].join(' · '),
+          : [...world.genres.take(1), titleCount(titlesOf(world, null)), if (people != null && people > 0) characterCount(people)].join(' · '),
       picture: ref.keyArtOf(world) ?? libraryPicture(ref.watch(libraryStoreProvider).value, held?.keyArt),
       age: world.age,
       tag: update != null && state is! Installing ? 'Update' : null,

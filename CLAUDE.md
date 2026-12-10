@@ -92,6 +92,11 @@ on the listed production as `story`, **never as `package`**: every Player of rev
 production `package` it reads and would fetch a story it cannot play. See
 [docs/world-package.md](docs/world-package.md#an-interactive-story-spec-058-r-79--r-82-p18).
 
+**A film, or an episode of a series** (schema 8, SPEC-058 R-104 – R-108, P30) is pinned the same way, and
+its printed `film` and `series` go on a listed production of their own, never as `package`; the world
+names the series once, with its cover. See
+[docs/world-package.md](docs/world-package.md#a-film-or-an-episode-of-a-series-spec-058-r-104--r-108-p30).
+
 ## Specs
 
 The ArkeStudio specs are a private sibling repository (`arke-studio-specs`). Cite them by id (`SPEC-048`), never by path. If a spec isn't present, say you can't read it rather than reconstructing it.

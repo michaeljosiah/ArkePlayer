@@ -77,7 +77,8 @@ String whereLine(LibraryItem item) {
   if (place == null) return '';
   if (place.page != null) return item.pages != null ? 'Page ${place.page} of ${item.pages}' : 'Page ${place.page}';
   if (item.position case final position? when item.duration != null) {
-    if (item.chapters.length > 1) {
+    // A film's chapters are scenes of it, not places in a book: the time left says more.
+    if (item.chapters.length > 1 && item.kind != LibraryKind.watch) {
       final index = item.chapters.lastIndexWhere((chapter) => chapter.start <= position);
       if (index >= 0) {
         final end = index + 1 < item.chapters.length ? item.chapters[index + 1].start : item.duration!;
