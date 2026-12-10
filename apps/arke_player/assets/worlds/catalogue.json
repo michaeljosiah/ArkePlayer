@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "serial": 57,
+  "serial": 58,
   "feature": { "world": "the-red-quiet" },
   "band": "the-undersong",
   "worlds": [
@@ -176,6 +176,12 @@
       "logline": "Ife cannot make a man want her. She can only make wanting her cost him everything. Now the most disciplined man in Lagos is buying her a car she never asked for, and his best friend has found a trail of ruined men behind her. Is Ade truly in love? Or has his heart been twisted by something far darker?",
       "keyArt": "assets/worlds/na-love-or-juju/key-art.jpg",
       "pins": { "keyArt": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-keyArt-20261031.jpg", "byteLength": 639117, "sha256": "bf0730e39e861b32ff920c8cae750bf220381220c9f49edd1a98b6aae5ed29e5" } },
+      "series": [
+        { "id": "na-love-or-juju-series", "title": "Na Love or Juju",
+          "pins": {
+            "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-series-tall-20261210.jpg", "byteLength": 246884, "sha256": "8d85ea3db4d158a2bfecc28a2999dd238e480f312ba4fa7c2f84d240ad8d8f7c" }
+          } }
+      ],
       "productions": [
         { "title": "Na love or Juju", "kind": "Audiobook · Book · 12 h 28 m", "picture": "assets/worlds/na-love-or-juju/cover.jpg", "tall": "assets/worlds/na-love-or-juju/cover-tall.jpg",
           "pins": {
@@ -194,7 +200,16 @@
             "edition": "2026-12-09",
             "fingerprint": "7e4012b397b730b5f2e4cff51699a2931ab21a6b0e23385f14fc4ae83e6fdc98",
             "version": 1
-          } }
+          },
+          "film": {
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-09/na-love-or-juju-episode-1-film-2026-12-09.zip",
+            "byteLength": 576624176,
+            "sha256": "8fae2bf718cdac9154ecdd17e268c8c969d4ef66c02b80ec007c43d3ee5aa4bb",
+            "edition": "2026-12-09",
+            "fingerprint": "92f3e6d576f76c3e4f0b5b2663485850b2e685f8f52ee720dc6defe9690921ab",
+            "version": 1
+          },
+          "series": { "id": "na-love-or-juju-series", "number": 1 } }
       ],
       "package": {
         "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-2026-11-28/na-love-or-juju-player-2026-11-28.zip",
