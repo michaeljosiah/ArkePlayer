@@ -124,5 +124,16 @@ jobs:
           name: arke-player-dev-apk-arm64
           path: apps/arke_player/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
+      - name: Exercise Play signing with a disposable development bundle
+        if: matrix.channel == 'development'
+        working-directory: apps/arke_player
+        run: |
+          # This file belongs to the preceding CI APK step, if it had repository secrets.
+          if test -f android/key.properties; then
+            ARKE_PLAY_UPLOAD_CERT_SHA256=c161b145275983926c2de54f2f6392a22c12774d012db1614f300696da784475 \
+              bash tool/check_play_bundle.sh --reject-ci-key
+            mv android/key.properties "$RUNNER_TEMP/dev-apk-key.properties"
+          fi
+          bash tool/check_play_bundle.sh
       - if: always()
         run: free -h && df -h /
