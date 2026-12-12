@@ -81,19 +81,24 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   }
 
   /// A turn, in the PageView's own count: pages, or a Fold open's spreads.
-  void _turned(int index) {
-    final page = _spreads ?? false ? index * 2 : index;
+  void _keepPage(int page) {
+    if (_at == page) return;
     setState(() => _at = page);
     unawaited(keepComicPage(ref, widget.worldId, widget.productionId, page));
   }
 
+  void _turned(int index) => _keepPage(_spreads ?? false ? index * 2 : index);
+
   void _scrolled() {
-    // A tall page stays current until its last pixels leave the top of the column.
-    int? first;
-    for (final item in _positions.itemPositions.value) {
-      if (item.itemTrailingEdge > 0.001 && item.itemLeadingEdge < 1 && (first == null || item.index < first)) first = item.index;
-    }
-    if (first != null && first != _at) _turned(first);
+    final visible = _positions.itemPositions.value;
+    if (visible.isEmpty) return;
+    final first = visible.reduce((a, b) => a.index < b.index ? a : b);
+    final last = visible.reduce((a, b) => a.index > b.index ? a : b);
+    // A short last page cannot reach the top. At the end, keep it once it is fully in view.
+    final count = ref.read(loadedComicProvider(_key)).value?.production.comic?.pages;
+    final bottomGap = (last.itemTrailingEdge - 1).abs() * MediaQuery.sizeOf(context).height;
+    final reachedEnd = last.index + 1 == count && first.itemLeadingEdge < 0 && last.itemLeadingEdge >= 0 && bottomGap <= 1;
+    _keepPage(reachedEnd ? last.index : first.index);
   }
 
   /// One turn on: [by] is +1 to the next, -1 back.

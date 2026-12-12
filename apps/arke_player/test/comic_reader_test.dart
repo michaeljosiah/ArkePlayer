@@ -192,7 +192,7 @@ void main() {
   testWidgets('a webtoon keeps its visible page, resumes there and jumps to the chosen page or chapter', (tester) async {
     final landscape = designAsset('drowned-quarter.jpg');
     final portrait = designAsset('comic-low-water-3.jpg');
-    final comic = loaded(read('webtoon.json'), pathOf: (id) => id == 'p-0001' ? landscape : portrait);
+    final comic = loaded(read('webtoon.json'), pathOf: (id) => id == 'p-0001' || id == 'p-0004' ? landscape : portrait);
     // Seed two decoded shapes: widget tests control their own clock rather than waiting on file I/O.
     for (final (path, height) in [(landscape, 50), (portrait, 150)]) {
       final recorder = ui.PictureRecorder();
@@ -217,14 +217,16 @@ void main() {
     expect(top(2), lessThanOrEqualTo(0));
     expect(saves.kept.last, {'comicPage': 2});
 
-    await pumpStories(tester, reader, stories: const [], comics: [comic], saves: at(saves.kept.last!['comicPage']! as int), size: size);
+    final reopened = at(saves.kept.last!['comicPage']! as int);
+    await pumpStories(tester, reader, stories: const [], comics: [comic], saves: reopened, size: size);
     expect(top(2), closeTo(0, 1));
     await tester.tap(find.byTooltip('Pages'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.bySemanticsLabel('Page 4'));
     await tester.tap(find.bySemanticsLabel('Page 4'));
     await tester.pumpAndSettle();
-    expect(top(3), closeTo(0, 1));
+    expect(tester.getBottomLeft(picture(3)).dy, closeTo(size.height, 1));
+    expect(reopened.kept.last, {'comicPage': 3}, reason: 'the short final page is kept when it is entirely visible at the end');
     await tester.tap(find.byTooltip('Chapters'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('1 · The tide'));
