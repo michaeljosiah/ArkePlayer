@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:arke_library/arke_library.dart';
 import 'package:arke_player/app/router/routes.dart';
@@ -7,6 +8,7 @@ import 'package:arke_player/features/comics/application/comics.dart';
 import 'package:arke_player/features/players/domain/player_kind.dart';
 import 'package:arke_player/features/production/domain/production_kind.dart';
 import 'package:arke_world/arke_world.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,7 +31,7 @@ void main() {
   };
 
   const id = 'low-water-drawn';
-  LoadedComic loaded(ComicDocument document) => LoadedComic(
+  LoadedComic loaded(ComicDocument document, {String Function(String)? pathOf}) => LoadedComic(
     worldId: worldId,
     worldName: 'The Undersong',
     production: LibraryProduction(
@@ -52,7 +54,7 @@ void main() {
       ),
     ),
     document: document,
-    pathOf: (_) => designAsset('drowned-quarter.jpg'),
+    pathOf: pathOf ?? (_) => designAsset('drowned-quarter.jpg'),
   );
 
   final ltr = loaded(read('low-water-drawn.json'));
@@ -185,6 +187,52 @@ void main() {
     await tester.tap(find.text('2 · Salt'));
     await tester.pumpAndSettle();
     expect(find.text('3 of 4'), findsOneWidget);
+  });
+
+  testWidgets('a webtoon keeps its visible page, resumes there and jumps to the chosen page or chapter', (tester) async {
+    final landscape = designAsset('drowned-quarter.jpg');
+    final portrait = designAsset('comic-low-water-3.jpg');
+    final comic = loaded(read('webtoon.json'), pathOf: (id) => id == 'p-0001' || id == 'p-0004' ? landscape : portrait);
+    // Seed two decoded shapes: widget tests control their own clock rather than waiting on file I/O.
+    for (final (path, height) in [(landscape, 50), (portrait, 150)]) {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder);
+      final picture = recorder.endRecording();
+      final image = picture.toImageSync(100, height);
+      picture.dispose();
+      final key = FileImage(File(path));
+      PaintingBinding.instance.imageCache.evict(key);
+      PaintingBinding.instance.imageCache.putIfAbsent(key, () => OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: image))));
+      addTearDown(() => PaintingBinding.instance.imageCache.evict(key));
+    }
+    const size = Size(390, 320);
+    Finder picture(int index) => find.bySemanticsLabel(comic.pages[index].page.alt);
+    double top(int index) => tester.getTopLeft(picture(index)).dy;
+    final saves = at(1);
+    await pumpStories(tester, reader, stories: const [], comics: [comic], saves: saves, size: size);
+    expect(top(1), closeTo(0, 1));
+    expect(tester.getSize(picture(1)).height, closeTo(585, 1));
+    await tester.dragFrom(const Offset(195, 180), const Offset(0, -650));
+    await tester.pumpAndSettle();
+    expect(top(2), lessThanOrEqualTo(0));
+    expect(saves.kept.last, {'comicPage': 2});
+
+    final reopened = at(saves.kept.last!['comicPage']! as int);
+    await pumpStories(tester, reader, stories: const [], comics: [comic], saves: reopened, size: size);
+    expect(top(2), closeTo(0, 1));
+    await tester.tap(find.byTooltip('Pages'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel('Page 4'));
+    await tester.tap(find.bySemanticsLabel('Page 4'));
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(picture(3)).dy, closeTo(size.height, 1));
+    expect(reopened.kept.last, {'comicPage': 3}, reason: 'the short final page is kept when it is entirely visible at the end');
+    await tester.tap(find.byTooltip('Chapters'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1 · The tide'));
+    await tester.pumpAndSettle();
+    expect(top(0), closeTo(0, 1));
+    expect(tester.getSize(picture(0)).height, closeTo(195, 1));
   });
 
   testWidgets('a Fold open shows two facing pages, and a turn moves two (rule 9)', (tester) async {

@@ -5,9 +5,11 @@ import 'package:arke_world/arke_world.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import '../../../app/theme/tokens.dart';
 import '../../../app/widgets/shelf.dart';
+import '../../stories/application/stories.dart';
 import '../application/comics.dart';
 
 const _fg = ArkeColors.mediaOverlayForeground;
@@ -35,6 +37,8 @@ class ComicReaderScreen extends ConsumerStatefulWidget {
 
 class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   PageController? _pages;
+  final _column = ItemScrollController();
+  final _positions = ItemPositionsListener.create();
 
   /// Whether [_pages] counts spreads: it is made again when the Fold opens or closes.
   bool? _spreads;
@@ -52,6 +56,7 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _positions.itemPositions.addListener(_scrolled);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _restLater();
   }
@@ -59,6 +64,7 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   @override
   void dispose() {
     _rest?.cancel();
+    _positions.itemPositions.removeListener(_scrolled);
     _pages?.dispose();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
@@ -75,10 +81,24 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   }
 
   /// A turn, in the PageView's own count: pages, or a Fold open's spreads.
-  void _turned(int index) {
-    final page = _spreads ?? false ? index * 2 : index;
+  void _keepPage(int page) {
+    if (_at == page) return;
     setState(() => _at = page);
     unawaited(keepComicPage(ref, widget.worldId, widget.productionId, page));
+  }
+
+  void _turned(int index) => _keepPage(_spreads ?? false ? index * 2 : index);
+
+  void _scrolled() {
+    final visible = _positions.itemPositions.value;
+    if (visible.isEmpty) return;
+    final first = visible.reduce((a, b) => a.index < b.index ? a : b);
+    final last = visible.reduce((a, b) => a.index > b.index ? a : b);
+    // A short last page cannot reach the top. At the end, keep it once it is fully in view.
+    final count = ref.read(loadedComicProvider(_key)).value?.production.comic?.pages;
+    final bottomGap = (last.itemTrailingEdge - 1).abs() * MediaQuery.sizeOf(context).height;
+    final reachedEnd = last.index + 1 == count && first.itemLeadingEdge < 0 && last.itemLeadingEdge >= 0 && bottomGap <= 1;
+    _keepPage(reachedEnd ? last.index : first.index);
   }
 
   /// One turn on: [by] is +1 to the next, -1 back.
@@ -95,6 +115,10 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   void _side({required bool left, required bool rtl, required int turns}) => _step(left != rtl ? -1 : 1, turns);
 
   void _goTo(int page) {
+    if (_column.isAttached) {
+      _column.jumpTo(index: page);
+      return;
+    }
     final index = _spreads ?? false ? page ~/ 2 : page;
     if (_pages?.hasClients ?? false) {
       _pages!.jumpToPage(index);
@@ -147,7 +171,7 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
   @override
   Widget build(BuildContext context) {
     final comic = ref.watch(loadedComicProvider(_key)).value;
-    if (comic == null) return const Scaffold(backgroundColor: Colors.black);
+    if (comic == null || ref.watch(storySavesProvider.select((saves) => saves.isLoading))) return const Scaffold(backgroundColor: Colors.black);
     final pages = comic.pages;
     final count = pages.length;
     final scroll = comic.document.reading == ComicReading.scroll;
@@ -157,6 +181,7 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
     final spreads = !scroll && (size.width > size.height || (size.width >= WindowBands.fold && size.width / size.height >= 0.8));
     final pairs = comicSpreads(count);
     final turns = spreads ? pairs.length : count;
+    if (scroll && !_column.isAttached) _at = (ref.read(comicPageProvider(_key)) ?? 0).clamp(0, count - 1);
     if (!scroll && (_pages == null || _spreads != spreads)) {
       if (_pages == null) _at = (ref.read(comicPageProvider(_key)) ?? 0).clamp(0, count - 1);
       // The Fold opened or closed: the same page, now counted the other way. The old controller goes
@@ -196,12 +221,21 @@ class _ComicReaderScreenState extends ConsumerState<ComicReaderScreen> {
             child: scroll
                 ? GestureDetector(
                     onTap: _toggle,
-                    child: ListView.builder(
+                    child: ScrollablePositionedList.builder(
+                      initialScrollIndex: _at,
+                      itemScrollController: _column,
+                      itemPositionsListener: _positions,
                       itemCount: count,
                       itemBuilder: (context, index) => Semantics(
                         image: true,
                         label: pages[index].page.alt,
-                        child: Image.file(file(index), fit: BoxFit.fitWidth, width: double.infinity),
+                        child: Image.file(
+                          file(index),
+                          fit: BoxFit.fitWidth,
+                          width: double.infinity,
+                          // An unloaded image has zero height; reserve space to keep the column lazy.
+                          frameBuilder: (_, child, frame, _) => frame == null ? SizedBox(height: size.height) : child,
+                        ),
                       ),
                     ),
                   )
