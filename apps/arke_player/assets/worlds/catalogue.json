@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "serial": 58,
+  "serial": 59,
   "feature": { "world": "the-red-quiet" },
   "band": "the-undersong",
   "worlds": [
@@ -188,7 +188,7 @@
             "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-picture-20261031.jpg", "byteLength": 136759, "sha256": "620d7632e6624bbebdce0f0ed884d9d7a96f8f8f9629fcf64817aafad9bf45dd" },
             "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-tall-20261031.jpg", "byteLength": 162116, "sha256": "7c91f350409faeb5bac3cd273eb5a2be921b629dd1c499e97edd3d06379394a9" }
           } },
-        { "id": "na-love-or-juju-episode-1", "title": "Na Love or Juju: Episode 1", "kind": "Film · 28 m",
+        { "id": "na-love-or-juju-episode-1", "title": "Na Love or Juju: Episode 1", "kind": "Film · 29 m",
           "pins": {
             "picture": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-picture-20261209.jpg", "byteLength": 133599, "sha256": "0fc4b3817c9ca33cc52d0afe52efe44dd33b903ec042e3498d69220c51d4af3b" },
             "tall": { "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/arke-player-worlds/na-love-or-juju-episode-1-tall-20261209.jpg", "byteLength": 251015, "sha256": "f86c3d08f3c3bb91dc2269dfbdd6b568e254ef0c2259d921e931e8f11d06a97e" }
@@ -202,11 +202,11 @@
             "version": 1
           },
           "film": {
-            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-09/na-love-or-juju-episode-1-film-2026-12-09.zip",
-            "byteLength": 576624176,
-            "sha256": "8fae2bf718cdac9154ecdd17e268c8c969d4ef66c02b80ec007c43d3ee5aa4bb",
-            "edition": "2026-12-09",
-            "fingerprint": "92f3e6d576f76c3e4f0b5b2663485850b2e685f8f52ee720dc6defe9690921ab",
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-18/na-love-or-juju-episode-1-film-2026-12-18.zip",
+            "byteLength": 602269340,
+            "sha256": "b2a6811cb718999c59b74651fea92efdf813ca661524a0ccd2f833164068447a",
+            "edition": "2026-12-18",
+            "fingerprint": "5b0a54260cb0cc8a8b0b67ba6ef70873f5757f197ed7c96ac474f93523ce3595",
             "version": 1
           },
           "series": { "id": "na-love-or-juju-series", "number": 1 } }
