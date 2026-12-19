@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "serial": 60,
+  "serial": 61,
   "feature": { "world": "the-red-quiet" },
   "band": "the-undersong",
   "worlds": [
@@ -202,11 +202,11 @@
             "version": 1
           },
           "film": {
-            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-19/na-love-or-juju-episode-1-film-2026-12-19.zip",
-            "byteLength": 599731321,
-            "sha256": "62173a60399c9dd92ea0a5d2400088d258d1073b6f4ef8fc3fa880167b76f461",
-            "edition": "2026-12-19",
-            "fingerprint": "819cb6005d4bf90b049d148bf71da5103c4d48bd7949e232b541083eb2436fe1",
+            "url": "https://github.com/michaeljosiah/ArkeStudio/releases/download/na-love-or-juju-episode-1-2026-12-19-2/na-love-or-juju-episode-1-film-2026-12-19-2.zip",
+            "byteLength": 614606143,
+            "sha256": "de3ec51b3c7dd823e852698581b6ba47e705a1c119875607e8504d0b27140191",
+            "edition": "2026-12-19-2",
+            "fingerprint": "aa18672c5304e1f5303fc12a50c73472f0fe3bbe9e6980b136efd307fcecbef0",
             "version": 1
           },
           "series": { "id": "na-love-or-juju-series", "number": 1 } }
