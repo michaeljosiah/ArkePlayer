@@ -194,7 +194,7 @@ void main() {
     final episode = series.episodes.single;
     expect(episode.id, 'na-love-or-juju-episode-1');
     expect(episode.kind, 'Film · 30 m');
-    expect(episode.film!.sha256, '2fa906350eee90e4dd43d59f33c7273f96491d05fe6ce861879a1c7c67c897bb');
+    expect(episode.film!.sha256, '25378ecf45d2bc09d09243d96d7ea9094df2e104bef995ee255a65245be541ba');
     expect(episode.pin, same(episode.film));
     // Never fetched with the world, nor counted in what Get on the world says it will download.
     expect(episode.alone, isNull);
